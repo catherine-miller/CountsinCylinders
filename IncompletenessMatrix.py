@@ -601,11 +601,21 @@ def chooseRcondAndBuild(percountmatrices,perrosetteobserved,perrosettetrue,norma
     the same rcond is used for every jackknife replicate so the regularization
     adds no spurious scatter to the incompleteness error.
 
+    If rcondvalues holds a single value, it is used as given and no scan is
+    done (the deviation curve is then a single NaN).
+
     Returns (leaveOneOutMatrices result, chosen rcond, deviation curve).
     """
     counts = np.asarray(percountmatrices)
     observed = np.asarray(perrosetteobserved)
     truth = np.asarray(perrosettetrue)
+
+    #a single rcond value leaves nothing to choose, so it is used as given and the
+    #scan is skipped -- which also makes a single calibration rosette usable
+    if len(np.atleast_1d(rcondvalues)) == 1:
+        best = np.atleast_1d(rcondvalues)[0]
+        print("  %-14s rcond = %.3e  (fixed; no scan)"%(label,best))
+        return leaveOneOutMatrices(counts,normalizer,best), best, np.array([np.nan])
 
     calibration = np.arange(len(counts)) % 2 == 0
     Ccalibration = np.sum(counts[calibration],axis = 0)

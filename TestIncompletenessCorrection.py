@@ -416,6 +416,84 @@ def momentRatios(incompletetables,completetables,secondarycolumn,inverse,calibra
             'correctederr_inc': correctederr_inc}
 
 
+def bivariateCatalogs(primary):
+    """(complete, incomplete, secondarycolumn) for the ELG- or LRG-centered distribution."""
+    if primary == "ELG":
+        return IM.sv3elgnofiberassign, IM.sv3elgfiberassign, "N_lrgCiC"
+    if primary == "LRG":
+        return IM.sv3lrgnofiberassign, IM.sv3lrgfiberassign, "N_elgCiC"
+    raise ValueError("primary must be 'ELG' or 'LRG', not %r"%(primary,))
+
+
+def checkRosettes(rosettes,label):
+    """Raise if any requested rosette is missing from the catalogs."""
+    available = IM.rosetteList(IM.sv3elgnofiberassign,IM.sv3elgfiberassign,
+                               IM.sv3lrgnofiberassign,IM.sv3lrgfiberassign)
+    missing = sorted(set(np.atleast_1d(rosettes)) - set(available))
+    if len(np.atleast_1d(rosettes)) == 0 or missing:
+        raise ValueError("%s rosettes %s are not all in the catalogs (missing: %s; available: %s)"
+                         %(label,list(np.atleast_1d(rosettes)),missing,list(available)))
+
+
+def simpleMoments(histobject,hist):
+    """Simple moments <N_ELG^m N_LRG^n> of an in-range histogram, in momentOrders() order."""
+    return np.array([np.sum(histobject.momentGrid(CM.momentSimple,order)*hist)/np.sum(hist)
+                     for order in momentOrders()])
+
+
+def correctedMomentRatio(calibrationrosettes,momentrosettes,primary = "ELG",padding = 1.0,
+                         rcondvalues = IM.RCONDVALUES):
+    """Corrected / complete simple moments of the bivariate CiC distribution.
+
+    The bivariate incompleteness matrix is derived from calibrationrosettes and
+    applied to the fiberassign catalog of momentrosettes; the moments of the
+    result are divided by those of the no-fiberassign catalog of the same
+    momentrosettes. For example, correctedMomentRatio([1,2],range(3,21)).
+
+    primary is "ELG" or "LRG" (which bivariate distribution). padding and
+    rcondvalues are as in calibrateBivariate; rcond is chosen by a split inside
+    calibrationrosettes, so with a single calibration rosette pass a single
+    rcond value, e.g. rcondvalues = [1e-15].
+
+    Returns (orders, ratios): orders is momentOrders(), the [ELG order, LRG
+    order] pairs up to total order MAXORDER, and ratios[k] is the ratio for
+    orders[k], over counts 0..MAXCOUNTS only. If the two
+    rosette lists overlap, the correction is partly tested on the objects it
+    was built from (exact when they are identical, up to padding and rcond).
+    """
+    checkRosettes(calibrationrosettes,"calibration")
+    checkRosettes(momentrosettes,"moment")
+    if len(np.atleast_1d(calibrationrosettes)) < 2 and len(np.atleast_1d(rcondvalues)) > 1:
+        raise ValueError("choosing rcond needs at least two calibration rosettes; with one, "
+                         "pass a single value, e.g. rcondvalues = [1e-15]")
+    complete, incomplete, secondarycolumn = bivariateCatalogs(primary)
+    inverse, calibrationinverses, rcond = calibrateBivariate(
+        complete,incomplete,secondarycolumn,np.atleast_1d(calibrationrosettes),
+        primary+"-centered",padding = padding,rcondvalues = rcondvalues)
+    corrected = momentHistogram(rosetteSubsets(incomplete,np.atleast_1d(momentrosettes)),
+                                secondarycolumn,inverse)
+    truth = momentHistogram(rosetteSubsets(complete,np.atleast_1d(momentrosettes)),secondarycolumn)
+    return momentOrders(), simpleMoments(corrected,corrected.histsum)/simpleMoments(truth,truth.histsum)
+
+
+def incompleteMomentRatio(calibrationrosettes,momentrosettes,primary = "ELG"):
+    """Incomplete (uncorrected) / complete simple moments of the bivariate CiC distribution.
+
+    The counterpart of correctedMomentRatio, with the same arguments and return
+    value, but no correction is applied: the moments of the fiberassign catalog
+    of momentrosettes are divided by those of the no-fiberassign catalog of the
+    same rosettes. calibrationrosettes is accepted so the two functions can be
+    called the same way, and is checked, but it does not affect the result.
+    """
+    checkRosettes(calibrationrosettes,"calibration")
+    checkRosettes(momentrosettes,"moment")
+    complete, incomplete, secondarycolumn = bivariateCatalogs(primary)
+    observed = momentHistogram(rosetteSubsets(incomplete,np.atleast_1d(momentrosettes)),
+                               secondarycolumn)
+    truth = momentHistogram(rosetteSubsets(complete,np.atleast_1d(momentrosettes)),secondarycolumn)
+    return momentOrders(), simpleMoments(observed,observed.histsum)/simpleMoments(truth,truth.histsum)
+
+
 def summarizeMoments(name,result):
     """Print each moment's ratio to the complete catalog, and how many sigma from 1."""
     print("  %s"%name)
