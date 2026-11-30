@@ -411,7 +411,9 @@ def countsInCylindersCartesian(spelg, splrg, columnnames, R_CiC, L_CiC, primarym
     print('Saved file datafiles/'+outfilename+'_elg.csv')
     print('Saved file datafiles/'+outfilename+'_lrg.csv')
 
-def countsInCylindersHoleClean(spelg, splrg, spholeselg, spholeslrg, columnnames, R_CiC, L_CiC, R_hole, zlim, primarymask, primaryargs, outfilename, savetargetID = False):
+def countsInCylindersHoleClean(spelg, splrg, spholeselg, spholeslrg, columnnames, R_CiC, L_CiC, R_hole, zlim, primarymask, primaryargs, outfilename, savetargetID = False,
+                               outdir = 'datafiles/'):
+    #outdir: directory the two output CSVs (outfilename+'_elg.csv', outfilename+'_lrg.csv') are written to
     #Arguments: table with elgs, table with lrgs, column names = [ra,dec,z,zwarn], function to get mask for primaries (for 
         #SV3 includes rosette limits; for mocks no such limits necessary
     
@@ -599,17 +601,19 @@ def countsInCylindersHoleClean(spelg, splrg, spholeselg, spholeslrg, columnnames
     elgtowrite = elgprimaries[colstosaveelg]
     lrgtowrite = lrgprimaries[colstosavelrg]
 
-    astropy.io.ascii.write(elgtowrite, 'datafiles/'+outfilename+'_elg.csv', overwrite=True,format='csv')
-    astropy.io.ascii.write(lrgtowrite, 'datafiles/'+outfilename+'_lrg.csv', overwrite=True,format='csv')
-    
-    print('Saved file datafiles/'+outfilename+'_elg.csv')
-    print('Saved file datafiles/'+outfilename+'_lrg.csv')
+    for towrite, tracer in [(elgtowrite,'elg'),(lrgtowrite,'lrg')]:
+        path = os.path.join(outdir, outfilename+'_'+tracer+'.csv')
+        astropy.io.ascii.write(towrite, path, overwrite=True,format='csv')
+        print('Saved file '+path)
 
-def countsAroundRandomsHoleClean(sprandoms, spelg, splrg, spholeselg, spholeslrg, columnnames, 
-                                 R_CiC, L_CiC, R_hole, zlim, primarymask, primaryargs, outfilename, directory = 'datafiles'):
+def countsAroundRandomsHoleClean(sprandoms, spelg, splrg, spholeselg, spholeslrg, columnnames,
+                                 R_CiC, L_CiC, R_hole, zlim, primarymask, primaryargs, outfilename, directory = 'datafiles/'):
+    #directory: where outfilename+'.csv' is written. If the primary mask assigns rosettes
+    #(makePrimariesRosettes), the rosette column is saved too, so the randoms can be split
+    #by rosette the same way as the galaxy-centered counts.
     #Arguments: table with elgs, table with lrgs, column names = [ra,dec,z,zwarn], function to get mask for primaries (for 
         #SV3 includes rosette limits; for mocks no such limits necessary
-    print("Will try to save to location " + directory+outfilename+'.csv')
+    print("Will try to save to location " + os.path.join(directory,outfilename+'.csv'))
     ra,dec,z = columnnames
     randomsecondaries = sprandoms[(sprandoms[z] > zlim[0])&(sprandoms[z] < zlim[1])]
     elgsecondaries = spelg[(spelg[z] > zlim[0])&(spelg[z] < zlim[1])]
@@ -703,6 +707,12 @@ def countsAroundRandomsHoleClean(sprandoms, spelg, splrg, spholeselg, spholeslrg
     #lrg_col = np.concatenate((columnnames,['x','y','z','d','N_CiC','N_elgCiC']))
     
 
-    randomtowrite = randomprimaries[ra,dec,z,'x','y','z','d','N_elgCiC','N_lrgCiC']
+    colstosave = [ra,dec,z,'x','y','z','d','N_elgCiC','N_lrgCiC']
+    if 'rosette' in randomprimaries.columns:
+        randomprimaries['rosette'] = [ros[0] for ros in randomprimaries['rosette']]
+        colstosave.append('rosette')
+    randomtowrite = randomprimaries[colstosave]
 
-    astropy.io.ascii.write(randomtowrite, directory+outfilename+'.csv', overwrite=True,format='csv')
+    path = os.path.join(directory,outfilename+'.csv')
+    astropy.io.ascii.write(randomtowrite, path, overwrite=True,format='csv')
+    print('Saved file '+path)

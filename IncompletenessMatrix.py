@@ -9,11 +9,21 @@ matplotlib.rcParams['mathtext.fontset'] = 'stix'
 matplotlib.rcParams['font.family'] = 'STIXGeneral'
 from importlib import reload
 
-sv3elgfiberassign= Table.read("datafiles/SV3_fiberassign_elg.csv") #Table.read("datafiles/SV3_HIPnotqso_cleaned_R1L40_elg.csv")
-sv3lrgfiberassign = Table.read("datafiles/SV3_fiberassign_lrg.csv") #Table.read("datafiles/SV3_HIPnotqso_cleaned_R1L40_lrg.csv")
+#The SV3 mock CiC tables used to build the matrices. They are read lazily, on first
+#access to one of these names (e.g. IncompletenessMatrix.sv3elgfiberassign), so that
+#importing this module -- for loadMatrices, say -- does not require the CSVs.
+_CALIBRATIONFILES = {"sv3elgfiberassign": "datafiles/SV3_fiberassign_elg.csv",
+                     "sv3lrgfiberassign": "datafiles/SV3_fiberassign_lrg.csv",
+                     "sv3elgnofiberassign": "datafiles/SV3_nofiberassign_elg.csv",
+                     "sv3lrgnofiberassign": "datafiles/SV3_nofiberassign_lrg.csv"}
 
-sv3elgnofiberassign= Table.read("datafiles/SV3_nofiberassign_elg.csv") #Table.read("datafiles/SV3_HIPnotqso_cleaned_R1L40_elg.csv")
-sv3lrgnofiberassign = Table.read("datafiles/SV3_nofiberassign_lrg.csv") #Table.read("datafiles/SV3_HIPnotqso_cleaned_R1L40_lrg.csv")
+
+def __getattr__(name):
+    #only called for names not already in the module globals
+    if name in _CALIBRATIONNAMES:
+        _loadCalibrationTables()
+        return globals()[name]
+    raise AttributeError("module %r has no attribute %r"%(__name__,name))
 
 #sv3elgnofiberassign_ros = [sv3elgnofiberassign[(sv3elgnofiberassign['rosette'] == i)] for i in np.arange(1,21)]
 #sv3lrgnofiberassign_ros = [sv3lrgnofiberassign[(sv3lrgnofiberassign['rosette'] == i)] for i in np.arange(1,21)]
@@ -32,19 +42,25 @@ def countsAfterFiberassign(CiCtable_incomplete,targetids,CiCname):
         print("Warning: duplicate TARGETIDs in fiberassigned table; keeping last occurrence")
     return np.array([lookup.get(ID,-1) for ID in targetids])
 
-sv3elgnofiberassign['inc_counts'] = countsAfterFiberassign(sv3elgfiberassign,sv3elgnofiberassign['TARGETID'], "N_CiC")
-sv3elgnofiberassign['inc_counts_sec'] = countsAfterFiberassign(sv3elgfiberassign,sv3elgnofiberassign['TARGETID'], "N_lrgCiC")
+def _loadCalibrationTables():
+    """Read the four SV3 mock CiC tables and derive the module-level calibration data.
 
+    Sets the module globals sv3{elg,lrg}{,no}fiberassign (the no-fiberassign tables
+    gain inc_counts / inc_counts_sec columns) and sv3{elg,lrg}fiberassign_{ros,jack}.
+    Called on first access to any of those names, not at import.
+    """
+    g = globals()
+    for name, path in _CALIBRATIONFILES.items():
+        g[name] = Table.read(path)
+    for tracer, secondary in [("elg","N_lrgCiC"),("lrg","N_elgCiC")]:
+        fa, nofa = g["sv3"+tracer+"fiberassign"], g["sv3"+tracer+"nofiberassign"]
+        nofa['inc_counts'] = countsAfterFiberassign(fa,nofa['TARGETID'],"N_CiC")
+        nofa['inc_counts_sec'] = countsAfterFiberassign(fa,nofa['TARGETID'],secondary)
+        g["sv3"+tracer+"fiberassign_ros"] = [fa[(fa['rosette'] == i)] for i in np.arange(1,21)]
+        g["sv3"+tracer+"fiberassign_jack"] = [fa[(fa['rosette'] != i)] for i in np.arange(1,21)]
 
-sv3lrgnofiberassign['inc_counts'] = countsAfterFiberassign(sv3lrgfiberassign,sv3lrgnofiberassign['TARGETID'], "N_CiC")
-sv3lrgnofiberassign['inc_counts_sec'] = countsAfterFiberassign(sv3lrgfiberassign,sv3lrgnofiberassign['TARGETID'], "N_elgCiC")
-
-
-sv3elgfiberassign_ros = [sv3elgfiberassign[(sv3elgfiberassign['rosette'] == i)] for i in np.arange(1,21)]
-sv3lrgfiberassign_ros = [sv3lrgfiberassign[(sv3lrgfiberassign['rosette'] == i)] for i in np.arange(1,21)]
-
-sv3elgfiberassign_jack = [sv3elgfiberassign[(sv3elgfiberassign['rosette'] != i)] for i in np.arange(1,21)]
-sv3lrgfiberassign_jack = [sv3lrgfiberassign[(sv3lrgfiberassign['rosette'] != i)] for i in np.arange(1,21)]
+_CALIBRATIONNAMES = set(_CALIBRATIONFILES) | {"sv3%sfiberassign_%s"%(t,k) for t in ("elg","lrg")
+                                             for k in ("ros","jack")}
 
 
 #-----------------------------------------------------------------------------
@@ -735,6 +751,7 @@ def loadMatrices(elgfile = "datafiles/sv3incmatrix_elg.npz",
 
 
 if __name__ == "__main__":
+    _loadCalibrationTables()
     print("ELG primaries (secondary tracer: N_lrgCiC)")
     elgset = buildMatricesForCatalog(sv3elgnofiberassign,sv3elgfiberassign,"N_lrgCiC",addextracount=True)
     saveMatrices("datafiles/sv3incmatrix_elg_plusone.npz",elgset)

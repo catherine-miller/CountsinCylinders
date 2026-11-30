@@ -526,7 +526,52 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
     plt.savefig(filename +".png",dpi=199)
 
 
-#def printMTLaTeX(table,title = ''):
+def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Moments (Mock / SV3)",ax=None):
+    """1D plot of a moment-ratio table: one point with error bar per (ELG order, LRG order).
+
+    The x axis is categorical, labelled "(m,n)" for ELG order m and LRG order n, with
+    the orders sorted by total order m+n (then by ELG order), so the noisier high-order
+    moments sit to the right. A dashed line marks a ratio of 1, and points more than
+    2 sigma from 1 are starred. Works for any maxorder.
+
+    Args:
+        ratio: Table from momentRatio (columns "ELG Order, LRG Order", "Moment",
+            "Standard Error").
+        title: Plot title.
+        savepath: If given, the figure is saved here.
+        asterisks: Extra (elg_order, lrg_order) points to star by hand.
+        label: y-axis label.
+        ax: Axes to draw on. A new figure is made if None.
+
+    Returns the figure.
+    """
+    rows = sorted(ratio, key=lambda row: (sum(row['ELG Order, LRG Order']), row['ELG Order, LRG Order'][0]))
+    orders = [tuple(int(o) for o in row['ELG Order, LRG Order']) for row in rows]
+    values = np.array([row['Moment'] for row in rows])
+    errors = np.array([row['Standard Error'] for row in rows])
+    x = np.arange(len(rows))
+
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(7,4.5))
+    else:
+        fig = ax.figure
+    ax.axhline(1,color='gray',linestyle='--',linewidth=1,zorder=0)
+    ax.errorbar(x,values,yerr=errors,fmt='o',color='black',capsize=3)
+    starred = {o for o, v, e in zip(orders,values,errors) if np.abs(v - 1) > 2*e} | set(map(tuple,asterisks))
+    for xi, o, v, e in zip(x,orders,values,errors):
+        if o in starred:
+            ax.text(xi,v + e,"*",ha='center',va='bottom',size=20,weight=600)
+    ax.set_xticks(x)
+    ax.set_xticklabels(["(%d,%d)" % o for o in orders])
+    ax.set_xlabel(r"(ELG order $m$, LRG order $n$)",fontsize=14)
+    ax.set_ylabel(label,fontsize=14)
+    ax.set_title(title,fontsize=16)
+    ax.margins(y=0.15)
+    if savepath is not None:
+        fig.savefig(savepath,bbox_inches='tight')
+    return fig
+
+
 def momentRatio(table1,table2):
     """Compute the element-wise ratio of two moment tables with propagated errors.
 

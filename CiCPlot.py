@@ -2,6 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from math import floor, log10
+import warnings
 
 
 def jackknifeSE(replicates,fullvalue):
@@ -20,7 +21,7 @@ def jackknifeSE(replicates,fullvalue):
 
 
 def jackknifeHistogram(counts,fullinverse = None,jackinverses = None,primaryaxis = 0,
-                       overflow = False):
+                       overflow = False,statistic = None):
     '''
     Pooled central value and separated jackknife error components for one histogram.
 
@@ -41,6 +42,12 @@ def jackknifeHistogram(counts,fullinverse = None,jackinverses = None,primaryaxis
             overflow state. It is used only to correct the in-range bins: every
             returned histogram -- corrected or not, central or replicate -- has
             it dropped and is renormalized over the in-range bins.
+        statistic: optional function of the (corrected, in-range, normalized)
+            distribution, e.g. its mean. If given, it is applied to the central
+            value and to every replicate, so the returned values and errors are
+            for the statistic rather than the histogram. This is how errors on a
+            derived quantity have to be computed: the histogram bins are
+            correlated, so propagating the per-bin errors would be wrong.
 
     Returns (central, err_total, err_sample, err_inc).
 
@@ -72,6 +79,10 @@ def jackknifeHistogram(counts,fullinverse = None,jackinverses = None,primaryaxis
         corrected = np.reshape(corrected,np.shape(oriented))
         return dropoverflow(corrected.T if primaryaxis == 1 else corrected)
 
+    if statistic is not None:
+        histtransform = transform
+        transform = lambda pooledcounts,inverse: statistic(histtransform(pooledcounts,inverse))
+
     central = transform(total,fullinverse)
 
     samplereplicates = [transform(total - counts[k],fullinverse) for k in np.arange(nrosettes)]
@@ -84,6 +95,11 @@ def jackknifeHistogram(counts,fullinverse = None,jackinverses = None,primaryaxis
         err_inc = np.zeros_like(central)
 
     return central, np.sqrt(err_sample**2 + err_inc**2), err_sample, err_inc
+
+
+def meanCount(distribution):
+    '''Mean count of a normalized 1D CiC distribution whose bin N holds count N.'''
+    return np.sum(np.arange(len(distribution))*distribution)
 
 
 class jackknifeCiCError:
@@ -219,6 +235,24 @@ class jackknifeCiCError:
             self.lrgmultitracer_CiCerr_inc = \
             jackknifeHistogram(lrgbivariatecounts,primaryaxis = 0,**matrixargs(5))
 
+        #average counts in cylinders, with jackknife errors computed on the mean
+        #itself. The mean is over the in-range counts 0..binmax-1 only (the
+        #overflow state holds no definite count), so binmax must be large enough
+        #that the overflow bin is negligible; warn if it is not.
+        for label, counts, index in [("elg",elgcounts,0),("lrg",lrgcounts,1),
+                                     ("elglrg",elglrgcounts,2),("lrgelg",lrgelgcounts,3)]:
+            mean, err, err_sample, err_inc = jackknifeHistogram(counts,statistic = meanCount,
+                                                                **matrixargs(index))
+            setattr(self,label+"_mean",mean)
+            setattr(self,label+"_meanerr",err)
+            setattr(self,label+"_meanerr_sample",err_sample)
+            setattr(self,label+"_meanerr_inc",err_inc)
+            overflowfraction = np.sum(counts[:,-1])/np.sum(counts)
+            if overflowfraction > 1e-3:
+                warnings.warn("%s: %.2g of raw counts are at or above binmax=%d and are left "
+                              "out of the mean count; increase binmax"
+                              %(label,overflowfraction,binmax))
+
         #uncorrected pooled histograms, so a corrected/uncorrected comparison does
         #not require building a second object
         def pooled(counts):
@@ -238,7 +272,8 @@ class jackknifeCiCError:
             self.lrgnZhist = np.array([np.histogram2d(lrgtables[i]["N_CiC"],lrgtables[i]["N_elgCiC"],lrgtables['Z']
                                                   density=True,bins=bins) for i in range(ntables)],dtype='object')'''
 
-def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir, figtag, xranges = [5,5,5,5],matrices = [None,None],plot_uncorrected=False,staroffset=0):
+def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag="", xranges = [5,5,5,5],matrices = [None,None],plot_uncorrected=False,staroffset=0,
+                        savepath1D=None, savepathBivariate=None):
     """Plot and save side-by-side comparison of two CiC distributions.
 
     Builds jackknifeCiCError objects for both catalogs, then produces two figures:
@@ -258,10 +293,13 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir, figtag, xrange
         Legend labels for the two catalogs.
     binmax : int
         Maximum count bin passed to jackknifeCiCError.
-    figdir : str
-        Directory where output figures are saved.
-    figtag : str
-        String appended to output figure filenames.
+    figdir : str, optional
+        Directory where output figures are saved, as figdir+"CiC1D"+figtag+".png"
+        and figdir+"Bivariate"+figtag+".png". Used only for a figure whose
+        explicit save path below is not given. If None (and no explicit path is
+        given), that figure is not saved.
+    figtag : str, optional
+        String appended to output figure filenames built from figdir.
     xranges : list of int, optional
         Display x-range for each of the four 1D histogram panels.
     matrices : list of two, optional
@@ -271,7 +309,13 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir, figtag, xrange
         If True, also build uncorrected catalogs and overlay them on the ratio panels.
     staroffset : float, optional
         Coordinate offset for significance-star annotations in bivariate panels.
+    savepath1D, savepathBivariate : str, optional
+        Full paths to save the 1D and bivariate figures to. Override figdir/figtag.
     """
+    if savepath1D is None and figdir is not None:
+        savepath1D = figdir+"CiC1D"+figtag+".png"
+    if savepathBivariate is None and figdir is not None:
+        savepathBivariate = figdir+"Bivariate"+figtag+".png"
     fontsize = 15
     titlesize = 20
     catalog1 = jackknifeCiCError(*cat1,binmax,matrices = matrices[0])
@@ -351,7 +395,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir, figtag, xrange
     make1DCiCHist(ax,1,tracers=['ELG','ELG'],xrange=xranges[1])
     make1DCiCHist(ax,2,tracers=['LRG','ELG'],xrange=xranges[2])
     make1DCiCHist(ax,3,tracers=['ELG','LRG'],xrange=xranges[3])
-    fig.savefig(figdir+"CiC1D"+figtag+".png")
+    if savepath1D is not None:
+        fig.savefig(savepath1D)
 
     def round_to_2(x):
         return round(np.round(x,decimals=2), -int(floor(log10(x))-2))
@@ -423,10 +468,13 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir, figtag, xrange
 
     ax[1].set_xlim(-0.5,5.5)
     ax[1].set_ylim(-0.5,5.5)
-    fig.savefig(figdir+"Bivariate"+figtag+".png")
-    
+    if savepathBivariate is not None:
+        fig.savefig(savepathBivariate)
+    #the (matrix-corrected) catalog objects, so callers can reuse them without rebuilding
+    return catalog1, catalog2
 
-def plotCiCRatio(cat1, cat2, name="", title='', plot=True):
+
+def plotCiCRatio(cat1, cat2, name="", title='', plot=True, savepath=None):
     """Plot the bin-by-bin ratio of two CiC distributions using jackknife errors.
 
     A general comparison of any two catalogs. Computes the ratio of catalog2 to
@@ -454,11 +502,15 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True):
     cat1, cat2 : jackknifeCiCError
         Pre-built catalog objects.
     name : str, optional
-        Label used in the output figure filename.
+        Label used in the default output figure filename.
     title : str, optional
         Additional plot title text.
     plot : bool, optional
         If True, draw the ratio curves on the current axes.
+    savepath : str or False, optional
+        Path to save the figure to. If None, it is saved to the old default
+        "forpaper/ratio"+name+".png". Pass False to not save it. Ignored when
+        plot is False.
     """
     titlesize=15
     textsize=15
@@ -563,7 +615,75 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True):
         #plt.yscale('log')
         plt.xlim(-0.5,6.5)
         plt.ylim(0,1.1)
-        plt.savefig("forpaper/ratio"+name+".png",dpi=300)
+        if savepath is None:
+            savepath = "forpaper/ratio"+name+".png"
+        if savepath is not False:
+            plt.savefig(savepath,dpi=300)
     ratios = np.array([elgelgrat, lrglrgrat, elglrgrat, lrgelgrat])
     ratioerrs = np.array([elgelgerr, lrglrgerr, elglrgerr, lrgelgerr])
     return ratios, ratioerrs
+
+def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
+                         title="Average Counts in Cylinders", ylabel="Average Counts",
+                         savepath=None, ax=None):
+    """Overlaid bar plot of average counts in cylinders for one or more catalogs.
+
+    The averages and their errors are taken from the jackknifeCiCError objects
+    (the *_mean and *_meanerr attributes), so they carry the same incompleteness
+    correction and jackknife errors as the histograms. The bars for each catalog
+    are drawn on top of each other at the same x positions: the first catalog as
+    filled bars with a blue edge, each later catalog as unfilled hatched bars, so
+    they can be compared directly.
+
+    Parameters
+    ----------
+    catalogs : sequence of jackknifeCiCError
+        Pre-built catalog objects.
+    names : sequence of str
+        Legend label for each catalog.
+    errortype : {"total", "sample", "inc", None}, optional
+        Which jackknife error component to draw: the total (both in quadrature),
+        sample variance only, incompleteness correction only, or no error bars.
+    categories : sequence of str, optional
+        Bar labels for the tracer combinations, in the order
+        [elgelg, lrglrg, elglrg, lrgelg]. Defaults to descriptive labels.
+    title, ylabel : str, optional
+        Plot title and y-axis label.
+    savepath : str, optional
+        If given, the figure is saved here.
+    ax : matplotlib Axes, optional
+        Axes to draw on. A new figure is made if None.
+
+    Returns (ax, means, errors), where means and errors have shape
+    (ncatalogs, 4) in the order [elgelg, lrglrg, elglrg, lrgelg]. errors is
+    None if errortype is None.
+    """
+    if categories is None:
+        categories = ["ELG counts \naround ELGs", "LRG counts \naround LRGs",
+                      "ELG counts \naround LRGs", "LRG counts \naround ELGs"]
+    labels = ["elg", "lrg", "elglrg", "lrgelg"]
+    suffix = {"total": "_meanerr", "sample": "_meanerr_sample", "inc": "_meanerr_inc"}
+    if errortype is not None and errortype not in suffix:
+        raise ValueError("errortype must be 'total', 'sample', 'inc' or None, not %r" % (errortype,))
+    means = np.array([[getattr(cat, l+"_mean") for l in labels] for cat in catalogs])
+    errors = None
+    if errortype is not None:
+        errors = np.array([[getattr(cat, l+suffix[errortype]) for l in labels] for cat in catalogs])
+
+    if ax is None:
+        fig, ax = plt.subplots()
+    hatches = ['///', '\\\\\\', 'xxx', '...']
+    edgecolors = ['black', 'red', 'green', 'purple']
+    for i, name in enumerate(names):
+        err = None if errors is None else errors[i]
+        if i == 0:
+            ax.bar(categories, means[i], yerr=err, edgecolor='blue', capsize=2, label=name)
+        else:
+            ax.bar(categories, means[i], yerr=err, hatch=hatches[(i-1) % len(hatches)], color='none',
+                   edgecolor=edgecolors[(i-1) % len(edgecolors)], capsize=2, label=name)
+    ax.set_ylabel(ylabel, fontsize=15)
+    ax.set_title(title)
+    ax.legend()
+    if savepath is not None:
+        ax.figure.savefig(savepath)
+    return ax, means, errors
