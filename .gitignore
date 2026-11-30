@@ -2,3 +2,5 @@ datafiles/
 corrfunc/
 old/
 runs/
+*.fits
+*.csv
