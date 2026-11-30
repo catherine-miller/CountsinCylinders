@@ -11,5 +11,7 @@ install your desired package
 add to package list under ~/conda/<package list name>
 
 for pycorr specifically
-	export USE_GPU = 0
+	export USE_GPU=0
 	python -m pip install git+https://github.com/cosmodesi/pycorr#egg=pycorr[corrfunc]
+
+OR pip install "pycorr[corrfunc] @ git+https://github.com/cosmodesi/pycorr" ???
