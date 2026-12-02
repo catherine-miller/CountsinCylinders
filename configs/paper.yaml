@@ -42,7 +42,9 @@ sv3:
   solid_angle:          # steradians
     elg: 0.03693036714443724
     lrg: 0.035465953279160425
-  matrices:             # incompleteness matrices (built separately with python IncompletenessMatrix.py)
+  # incompleteness matrices (built separately with python IncompletenessMatrix.py).
+  # Set to null (or run with --uncorrected) for no incompleteness correction.
+  matrices:
     elg: datafiles/sv3incmatrix_elg_plusone.npz
     lrg: datafiles/sv3incmatrix_lrg_plusone.npz
 

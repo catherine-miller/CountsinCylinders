@@ -16,6 +16,13 @@ Options:
     --resume                                 run more stages in an existing run folder
     --parts sv3,abacus                       counts stage: only SV3 or only the Abacus mocks
     --mocks 0-5,9                            counts stage: only these Abacus mocks
+    --uncorrected                            no incompleteness correction (same as setting
+                                             sv3.matrices: null in the config)
+
+No incompleteness correction: counts don't depend on the matrices, so an uncorrected
+run can reuse the counts of a corrected one:
+    python cicpipeline.py configs/paper.yaml --run paper_uncorrected --uncorrected \
+        --stages figures,moments,report --reuse-counts runs/paper
 
 Stages:
     counts   CiC for SV3 data (split by rosette), the Abacus forFA mocks (one jackknife

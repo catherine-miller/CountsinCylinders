@@ -2,7 +2,7 @@
 
     python cicpipeline.py configs/paper.yaml --run NAME
         [--stages counts,figures,moments,report] [--reuse-counts runs/OLD]
-        [--resume] [--parts sv3,abacus] [--mocks 0-5,9]
+        [--resume] [--parts sv3,abacus] [--mocks 0-5,9] [--uncorrected]
 
 Each run is self-contained: everything it reads or writes is inside runs/<run_name>/,
 so its files can be used directly by relative path:
@@ -152,6 +152,9 @@ class Run:
             with open(configpath) as f:
                 saved = yaml.safe_load(f)
             diffs = describeDiff(comparableConfig(saved["config"]), comparableConfig(cfg))
+            if diffs and saved["config"]["sv3"].get("matrices") is None and cfg["sv3"].get("matrices"):
+                raise SystemExit("Run %s has no incompleteness correction: pass --uncorrected again "
+                                 "when resuming it." % name)
             if diffs:
                 raise SystemExit("The config differs from the one run %s was started with:\n  %s\n"
                                  "Start a new run instead (it can reuse these counts with "
@@ -362,7 +365,12 @@ def runMatrixFiles(run, copy=True):
 
 
 def loadMatrices(run, copy=True):
+    """The SV3 incompleteness matrices, or None if the run has no correction
+    (sv3.matrices: null in the config, or --uncorrected)."""
     import IncompletenessMatrix
+    if not run.cfg["sv3"].get("matrices"):
+        print("No incompleteness correction: sv3.matrices is not set, so SV3 is used uncorrected")
+        return None
     files = runMatrixFiles(run, copy=copy)
     for f in files.values():
         rosettes = np.load(f)["rosettes"]
@@ -387,7 +395,7 @@ def stageFigures(run):
     print("== CiC comparison figures")
     abcat, sv3cat = CiCPlot.compare2CatalogsCiC(
         counts["abacus"], counts["sv3"], "Mock Catalogs", sv3label, cfg["binmax"],
-        matrices=[None, matrices], plot_uncorrected=True, staroffset=0.15,
+        matrices=[None, matrices], plot_uncorrected=matrices is not None, staroffset=0.15,
         savepath1D=run.path("figures", "CiC1D.png"), savepathBivariate=run.path("figures", "Bivariate.png"))
     plt.close("all")
 
@@ -497,7 +505,7 @@ def stageMoments(run):
         for t, tables, rantables in zip(TRACERS, counts[part], randoms[part]):
             print("== Moments: %s %s-centered" % (part, t.upper()))
             names = {"elgname": "N_CiC"} if t == "elg" else {"lrgname": "N_CiC"}
-            if part == "sv3":
+            if part == "sv3" and matrices is not None:
                 hist = CM.CiCHistnZ(tables, zname=zname, redshiftbins=edges,
                                     matrices=matrices[4 if t == "elg" else 5], **names)
             else:
@@ -598,8 +606,9 @@ class RunData:
     Attributes (lazy):
         counts    {'sv3': (elg per rosette, lrg per rosette), 'abacus': (elg per mock, lrg per mock)}
         randoms   same layout, counts around randoms
-        matrices  the six-entry incompleteness-matrix list (SV3)
-        catalogs  {'sv3': matrix-corrected jackknifeCiCError, 'abacus': jackknifeCiCError}
+        matrices  the six-entry incompleteness-matrix list (SV3), or None for an uncorrected run
+        catalogs  {'sv3': jackknifeCiCError (matrix-corrected unless the run is uncorrected),
+                   'abacus': jackknifeCiCError}
     Methods:
         catalog(part, corrected=True, binmax=None)   build a jackknifeCiCError with other settings
         moment(prefix, tracer, name)                 a moment table, e.g. moment("sv3", "elg", "momsimple")
@@ -692,12 +701,17 @@ def main(argv=None):
     parser.add_argument("--resume", action="store_true", help="run stages in an existing run folder")
     parser.add_argument("--parts", default=",".join(PARTS), help="counts stage only: subset of sv3,abacus")
     parser.add_argument("--mocks", help="counts stage only: Abacus mocks to compute, e.g. 0-5,9 (default: all)")
+    parser.add_argument("--uncorrected", action="store_true",
+                        help="no incompleteness correction (same as sv3.matrices: null; recorded in the "
+                             "run's config.yaml, so --resume needs it again)")
     args = parser.parse_args(argv)
     #no display in batch jobs; done here, not at import, so notebooks that import
     #this module (e.g. for RunData) keep their inline backend
     matplotlib.use("Agg")
 
     cfg = loadConfig(args.config)
+    if args.uncorrected:
+        cfg["sv3"]["matrices"] = None
     stages = args.stages.split(",")
     unknown = [s for s in stages if s not in STAGES]
     parts = args.parts.split(",")
