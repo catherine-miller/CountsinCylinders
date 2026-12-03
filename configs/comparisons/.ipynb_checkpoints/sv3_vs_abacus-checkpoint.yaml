@@ -1,0 +1,28 @@
+# SV3 vs Abacus mocks, as in the paper. Run with:
+#   python cicpipeline.py compare configs/comparisons/sv3_vs_abacus.yaml
+# Output goes to comparisons/<name>/ (name defaults to this file's name).
+
+comparisons_dir: comparisons
+reference: sv3          # ratios are <other run> / reference
+
+runs:                   # any number of catalog runs; the label overrides the run's own
+                        # tracer_label (optional) is used in legends before "ELGs"/"LRGs"
+                        # (default: the label)
+  sv3:
+    path: runs/SPIE_poster_sv3
+    label: SV3
+  abacus:
+    path: runs/SPIE_poster_abacus
+    label: Mock Catalogs
+    tracer_label: Mock Catalog    # legend: "Mock Catalog LRGs"
+
+# Sky map of the DESI main-survey and SV3 footprints (Footprint.pdf), made with
+# CiCFootprint.py. Skipped while main or sv3 is empty. main/sv3 take a path or a list
+# of paths (combined); randoms trace the footprint more uniformly than galaxies.
+footprint:
+  main: null            # set to a main-survey randoms (or catalog) file, or a list of them
+  sv3:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_N_0_clustering.ran.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_S_0_clustering.ran.fits
+  # optional: main_label, sv3_label, main_color, sv3_color, show_galactic, show_ecliptic,
+  #           main_bins, sv3_bins, main_min, sv3_min, figsize, dpi, ra_col, dec_col, hdu

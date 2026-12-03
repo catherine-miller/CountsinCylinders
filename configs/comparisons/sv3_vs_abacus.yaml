@@ -9,10 +9,10 @@ runs:                   # any number of catalog runs; the label overrides the ru
                         # tracer_label (optional) is used in legends before "ELGs"/"LRGs"
                         # (default: the label)
   sv3:
-    path: runs/sv3
+    path: runs/SPIE_poster_sv3
     label: SV3
   abacus:
-    path: runs/abacus
+    path: runs/SPIE_poster_abacus
     label: Mock Catalogs
     tracer_label: Mock Catalog    # legend: "Mock Catalog LRGs"
 
