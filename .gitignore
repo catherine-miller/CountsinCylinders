@@ -4,3 +4,4 @@ old/
 runs/
 *.fits
 *.csv
+comparisons/

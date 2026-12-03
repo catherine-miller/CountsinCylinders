@@ -1,0 +1,28 @@
+# Abacus forFA mocks. Run with:  python cicpipeline.py run configs/catalogs/abacus.yaml --run abacus
+# The counting can be split across jobs with --mocks (later jobs add --resume).
+base: ../analysis.yaml
+
+catalog:
+  kind: abacus_forfa    # jackknife over mocks
+  label: Abacus
+  zname: RSDZ
+  galaxy_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/forFA{mock}.fits
+  target_column: DESI_TARGET
+  zwarn_zero: false     # require ZWARN == 0 (the old random-count cell did, the galaxy-count cell did not)
+  elg_downsample: 0.8062
+  lrg_downsample: 1.0
+  n_mocks: 18           # each mock is one jackknife unit
+  n_random_mocks: 18    # mocks 0..n-1 also get counts around randoms
+  elg_random_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/mock{mock}/ELG_LOP_complete_12_clustering.ran.fits
+  lrg_random_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/mock{mock}/LRG_complete_12_clustering.ran.fits
+  box:
+    ra: [130, 223]
+    dec: [-5.25, 3.75]
+  holes:
+    elg: datafiles/forFAelg_tile{i}_holes.csv
+    lrg: datafiles/forFAlrg_tile{i}_holes.csv
+    ntiles: 240
+  solid_angle:
+    elg: 0.2205489466458694
+    lrg: 0.2234280340605831
+  matrices: null        # complete mocks: no incompleteness correction

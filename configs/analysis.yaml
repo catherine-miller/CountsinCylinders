@@ -1,0 +1,20 @@
+# Analysis settings shared by every catalog run. Catalog configs (configs/catalogs/*.yaml)
+# start with `base: ../analysis.yaml`, so these numbers exist in one place only.
+# Comparisons refuse runs whose cylinder, zlim, z binning, binmax or maxorder differ.
+
+runs_dir: runs          # each catalog run gets runs/<run_name>/
+seed: 20261130          # seeds random downsampling (per mock, so batches are reproducible)
+
+cylinder:
+  R: 1                  # Mpc; Vcyl = pi R^2 L is derived, never typed in
+  L: 40                 # Mpc
+
+zlim: [0.8, 1.0]        # redshift range of all tracers (secondaries)
+z_range: auto           # n(z)/moment z-bin range; auto = zlim shrunk by the L/2 boundary cut on primaries
+n_z_edges: 20           # number of bin EDGES (so 19 bins)
+
+binmax: 6                         # count bins 0..binmax-1 for CiC figures; must match the matrices
+binmax_moments_uncorrected: 24    # count range for moments without a matrix correction (and randoms)
+maxorder: 3                       # moment orders up to this total; tables and LaTeX need 3
+
+R_hole_deg: 0.03        # veto radius around hole centres, degrees

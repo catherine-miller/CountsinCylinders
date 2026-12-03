@@ -1,0 +1,30 @@
+# SV3 EDR data. Run with:  python cicpipeline.py run configs/catalogs/sv3.yaml --run sv3
+base: ../analysis.yaml
+
+catalog:
+  kind: sv3_data        # jackknife over rosettes
+  label: SV3
+  zname: Z
+  elg_files:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_HIPnotqso_N_clustering.dat.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_HIPnotqso_S_clustering.dat.fits
+  lrg_files:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_N_clustering.dat.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_S_clustering.dat.fits
+  elg_random_template: /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_{cap}_{i}_clustering.ran.fits
+  lrg_random_template: /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_{cap}_{i}_clustering.ran.fits
+  n_random_files: 18
+  rosettes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+  psilim: [0.2, 1.5]    # degrees from rosette centre
+  holes:
+    elg: datafiles/Holes_ELG_SV3_tile{i}_holes.csv
+    lrg: datafiles/Holes_LRG_SV3_tile{i}_holes.csv
+    ntiles: 117
+  solid_angle:          # steradians
+    elg: 0.03693036714443724
+    lrg: 0.035465953279160425
+  # incompleteness matrices (built separately with python IncompletenessMatrix.py).
+  # Set to null (or run with --uncorrected) for no incompleteness correction.
+  matrices:
+    elg: datafiles/sv3incmatrix_elg_plusone.npz
+    lrg: datafiles/sv3incmatrix_lrg_plusone.npz

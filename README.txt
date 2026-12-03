@@ -1,94 +1,140 @@
 Guide to important CiC scripts
 
 =============================================================================
-PIPELINE (counts -> figures -> moments -> report)
+PIPELINE (catalog runs -> comparisons)
 =============================================================================
 
-cicpipeline.py runs the whole analysis from one config file, and writes every run
-into its own folder so each figure and table can be traced back to the settings
-and code that made it.
+cicpipeline.py has two commands:
 
-    python cicpipeline.py configs/paper.yaml --run NAME
+    python cicpipeline.py run CONFIG --run NAME        one catalog: counts, moments, report
+    python cicpipeline.py compare CONFIG               combine any finished catalog runs
 
-Options:
-    --stages counts,figures,moments,report   run only some stages (always in this order)
-    --reuse-counts runs/OLD                  use the counts of an earlier run instead of recomputing
-    --resume                                 run more stages in an existing run folder
-    --parts sv3,abacus                       counts stage: only SV3 or only the Abacus mocks
-    --mocks 0-5,9                            counts stage: only these Abacus mocks
-    --uncorrected                            no incompleteness correction (same as setting
-                                             sv3.matrices: null in the config)
+Each catalog run covers ONE catalog (SV3 data, or the Abacus forFA mocks) and writes
+into its own folder runs/NAME/. A comparison reads several finished runs (any
+combination) and writes into comparisons/NAME/. Every figure and table can be
+traced back to the settings and code that made it.
 
-No incompleteness correction: counts don't depend on the matrices, so an uncorrected
-run can reuse the counts of a corrected one:
-    python cicpipeline.py configs/paper.yaml --run paper_uncorrected --uncorrected \
-        --stages figures,moments,report --reuse-counts runs/paper
+The paper setup:
+    python cicpipeline.py run configs/catalogs/sv3.yaml    --run sv3
+    python cicpipeline.py run configs/catalogs/abacus.yaml --run abacus
+    python cicpipeline.py compare configs/comparisons/sv3_vs_abacus.yaml
 
-Stages:
-    counts   CiC for SV3 data (split by rosette), the Abacus forFA mocks (one jackknife
-             unit per mock), and counts around randoms for both. This is the slow stage
-             and needs the NERSC catalogs.
-    figures  1D and bivariate CiC comparison figures (SV3 incompleteness-corrected with
-             the matrices) and the average-counts bar plot + table.
-    moments  n(z), and moment tables (simple, factorial, Ntilde, n(z) integral, Vcyl power)
-             for data and randoms.
-    report   Abacus/SV3 moment ratios, xi-bar, moment-ratio figures, moment-table figures,
-             and LaTeX tables.
+Configs:
+    configs/analysis.yaml
+        Settings shared by every catalog: cylinder R and L, zlim, z binning, binmax,
+        maxorder, seed, hole radius. Catalog configs start with `base: ../analysis.yaml`
+        and can override any of these.
+    configs/catalogs/sv3.yaml, configs/catalogs/abacus.yaml
+        One catalog each: its kind (sv3_data or abacus_forfa), label, file paths, masks,
+        hole files, solid angles, and the incompleteness matrices (SV3 only).
+        Copy one to make a variant, e.g. a different cylinder radius:
+            base: sv3.yaml
+            cylinder: {R: 2, L: 40}
+    configs/comparisons/sv3_vs_abacus.yaml
+        Which runs to compare, their labels in the figures, and the reference run
+        (ratios are <other run> / reference). Any number of runs can be listed.
+
+`run` options:
+    --stages counts,moments,report   run only some stages (always in this order)
+    --reuse-counts runs/OLD          use the counts of an earlier run of the same catalog
+    --resume                         run more stages in an existing run folder
+    --mocks 0-5,9                    counts stage, mock catalogs only: only these mocks
+    --uncorrected                    no incompleteness correction (same as catalog.matrices: null)
+
+`compare` options:
+    --overwrite                      remake an existing comparison folder
+
+Stages of a catalog run:
+    counts   CiC around the catalog's galaxies (SV3: split by rosette; Abacus: one
+             jackknife unit per mock) and around randoms. This is the slow stage and
+             needs the NERSC catalogs.
+    moments  n(z), and moment tables (simple, factorial, Ntilde, n(z) integral, Vcyl power,
+             xi-bar) for data and randoms, matrix-corrected if the run has matrices.
+    report   the run's own n(z) and average-counts plots, simple-moment plots, LaTeX tables.
+
+No incompleteness correction: the correction belongs to the catalog run. Counts don't
+depend on the matrices, so an uncorrected run can reuse the counts of a corrected one:
+    python cicpipeline.py run configs/catalogs/sv3.yaml --run sv3_uncorrected --uncorrected \
+        --stages moments,report --reuse-counts runs/sv3
+Then list runs/sv3_uncorrected in a comparison config (alongside or instead of runs/sv3).
 
 Run folder (runs/NAME/). Each run is self-contained: everything it uses is inside its
-folder, so any file can be read directly by a path like runs/NAME/counts/sv3_elg.csv.
-    config.yaml   the config used, plus git commit, dirty flag, time, command, reuse source
+folder, so any file can be read directly by its path.
+    config.yaml   the config used (with base: resolved), plus git commit, dirty flag,
+                  time, command, reuse source
     log.txt       everything printed by every invocation in this run
-    counts/       sv3_{elg,lrg}.csv, abacus_{n}_{elg,lrg}.csv, randoms/*.csv
+    counts/       SV3:    galaxies_{elg,lrg}.csv, randoms/{elg,lrg}.csv
+                  Abacus: mock{n}_{elg,lrg}.csv, randoms/mock{n}_{elg,lrg}.csv
                   With --reuse-counts this is a symlink to the earlier run's counts/
                   (too large to copy), so don't delete a run whose counts others use.
     matrices/     the run's own copies of the incompleteness matrices, made the first
                   time a stage needs them; SOURCE.yaml records where they came from.
                   Rebuilding the matrices in datafiles/ later does not change this run.
-    figures/      CiC1D.png, Bivariate.png, AverageCounts.png, NumberDensity.png
-    moments/      {sv3,ab,sv3ran,abran}_{elg,lrg}_{momsimple,...}.ecsv, nz.ecsv
-    report/       {elg,lrg}momentratio*.png, simple*.png, ratio and xi-bar tables,
-                  tex/*.tex (one file per LaTeX table, plus all_moment_tables.tex)
+    moments/      {elg,lrg}_{momsimple,momfactorial,ntilde,nz,vcyl,npcf}.ecsv,
+                  randoms_{elg,lrg}_{momsimple,ntilde}.ecsv, nz.ecsv, settings.yaml
+    report/       NumberDensity.png, AverageCounts.png, average_counts.ecsv,
+                  simple{ELG,LRG}.png, tex/*.tex (one file per table + all_moment_tables.tex)
+
+Comparison folder (comparisons/NAME/, NAME defaults to the config file's name):
+    config.yaml, log.txt          the comparison config, and for each run its path,
+                                  creation time, git commit and config checksum
+    NumberDensity.png, AverageCounts.png, average_counts.ecsv   all runs together
+    For each run other than the reference ({key}_over_{ref}):
+        CiC1D_*.png, Bivariate_*.png               CiC distributions and ratios
+        {elg,lrg}momentratio_*.png                 moment ratios, x labels (m,n)
+        {elg,lrg}momentratio_npcf_*.png            xi-bar ratios
+        ratio_*_{elg,lrg}_{moment}.ecsv            the ratio tables
+    tex/                          ratio tables, all_ratio_tables.tex, average_counts.tex
 
 Rules that keep runs consistent:
     - An existing run folder is never overwritten; --resume is needed to add stages,
       and it refuses if the config differs from the one the run was started with.
-    - --reuse-counts refuses if the count-related settings (cylinder, zlim, masks,
-      catalogs, seed, ...) differ from the earlier run. Changing labels, solid angles,
+    - --reuse-counts refuses if the count-related settings (catalog, cylinder, zlim,
+      masks, seed, ...) differ from the earlier run. Changing the label, solid angles,
       matrices or binning is fine.
+    - compare refuses runs whose cylinder, zlim, z binning, binmax or maxorder differ,
+      and warns when their moments cover different count ranges (e.g. a corrected run,
+      0..binmax-1, against an uncorrected one, 0..binmax_moments_uncorrected-1).
     - ELG downsampling in the Abacus mocks is seeded per mock, so a mock gives the same
       result whether it is run alone or in a batch.
 
-Splitting the counting across NERSC jobs: start the run with one job, then add to it:
-    python cicpipeline.py configs/paper.yaml --run paper --stages counts --parts sv3
-    python cicpipeline.py configs/paper.yaml --run paper --resume --stages counts --parts abacus --mocks 0-8
-    python cicpipeline.py configs/paper.yaml --run paper --resume --stages counts --parts abacus --mocks 9-17
-    python cicpipeline.py configs/paper.yaml --run paper --resume --stages figures,moments,report
+Splitting the Abacus counting across NERSC jobs: start the run with one job, then add to it:
+    python cicpipeline.py run configs/catalogs/abacus.yaml --run abacus --stages counts --mocks 0-8
+    python cicpipeline.py run configs/catalogs/abacus.yaml --run abacus --resume --stages counts --mocks 9-17
+    python cicpipeline.py run configs/catalogs/abacus.yaml --run abacus --resume --stages moments,report
+
+Runs made by the old pipeline (one config with both sv3: and abacus:, before the
+run/compare split) are converted, without recounting, with:
+    python cicpipeline.py migrate runs/OLD      [--sv3 runs/NEW_SV3] [--abacus runs/NEW_ABACUS]
+This makes runs/OLD_sv3 and runs/OLD_abacus. Counts are linked file by file into the
+old run (so keep runs/OLD), matrices and moment tables are copied under the new names,
+and config.yaml records migrated_from. runs/OLD itself is not changed. The new runs then
+work like any other: list them in a comparison config, open them with RunData, remake
+their report with --resume --stages report, or reuse their counts with --reuse-counts.
 
 Not built by the pipeline: the incompleteness matrices. Build them with
-python IncompletenessMatrix.py and point sv3.matrices in the config at the .npz files
-(each run then keeps its own copy, see matrices/ above).
-Their rosette order must match `rosettes` in the config (checked at load).
+python IncompletenessMatrix.py and point catalog.matrices in configs/catalogs/sv3.yaml
+at the .npz files (each run then keeps its own copy, see matrices/ above).
+Their rosette order must match catalog.rosettes (checked at load).
 
-Making plots from a run in a notebook (ExploreRun.ipynb is a starting point):
-    from cicpipeline import RunData
-    run = RunData("runs/paper")
-    run.catalogs["sv3"], run.catalogs["abacus"]   # jackknifeCiCError objects (SV3 matrix-corrected)
-    run.catalog("sv3", corrected=False)            # uncorrected SV3
-    run.counts, run.randoms, run.matrices          # per-rosette / per-mock tables, matrices
-    run.moment("sv3", "elg", "momsimple")          # a moment table
-    run.ratio("elg", "momsimple")                  # Abacus/SV3 ratio ("npcf" for xi-bar)
-    run.outpath("myplot.png")                      # save into runs/paper/notebook/
+Making plots from runs in a notebook (ExploreRun.ipynb is a starting point):
+    from cicpipeline import RunData, momentRatio
+    sv3, ab = RunData("runs/sv3"), RunData("runs/abacus")
+    sv3                                   # prints a summary: label, git commit, correction, ...
+    sv3.catalog                           # jackknifeCiCError (matrix-corrected if the run is)
+    sv3.uncorrectedCatalog()              # without the correction
+    sv3.counts, sv3.randoms, sv3.matrices # per-rosette / per-mock tables, matrices
+    sv3.nz, sv3.moment("elg", "momsimple")
+    momentRatio(ab, sv3, "elg", "npcf")   # ratio table, for CiCMoments.plotMomentRatio
+    sv3.outpath("myplot.png")             # save into runs/sv3/notebook/
   Everything loads on first use, with the run's own settings (rosettes, binmax, matrices).
 
-configs/paper.yaml
-    All parameters for the SV3 vs Abacus comparison: cylinder size, redshift range,
-    count range, catalog paths, masks, hole files, solid angles, matrix files.
-    Copy it to make a variant (e.g. a different cylinder radius).
 CiCCatalogs.py
     Catalog loading and selection used by the pipeline (reading/stacking FITS files,
     target bits, seeded downsampling, hole tiles, splitting by rosette). Usable from
     notebooks too.
+Adding a new catalog kind: subclass CatalogKind in cicpipeline.py (computeCounts,
+loadCounts, loadRandoms, numberDensity) and add it to KINDS.
 
 =============================================================================
 Modules and notebooks
