@@ -1,0 +1,70 @@
+# Counts-in-cylinders pipeline configuration: the SV3 vs Abacus paper setup.
+# Run with:  python cicpipeline.py configs/paper.yaml --run <name>
+# Every parameter that used to be repeated across the notebooks lives here.
+
+run_name: null          # null -> timestamp; overridden by --run
+runs_dir: runs          # each run gets runs/<run_name>/
+seed: 20261130          # seeds the Abacus ELG downsampling (per mock, so batches are reproducible)
+
+cylinder:
+  R: 1                  # Mpc; Vcyl = pi R^2 L is derived, never typed in
+  L: 40                 # Mpc
+
+zlim: [0.8, 1.0]        # redshift range of all tracers (secondaries)
+z_range: auto           # n(z)/moment z-bin range; auto = zlim shrunk by the L/2 boundary cut on primaries
+n_z_edges: 20           # number of bin EDGES (so 19 bins)
+
+binmax: 6                         # count bins 0..binmax-1 for the 1D/bivariate figures; must match the matrices
+binmax_moments_uncorrected: 24    # count range for moments of catalogs without a matrix correction (Abacus, randoms)
+maxorder: 3                       # moment orders up to this total; the report stage needs 3
+
+R_hole_deg: 0.03        # veto radius around hole centres, degrees
+
+rosettes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+
+sv3:
+  label: SV3
+  zname: Z
+  elg_files:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_HIPnotqso_N_clustering.dat.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_HIPnotqso_S_clustering.dat.fits
+  lrg_files:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_N_clustering.dat.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_S_clustering.dat.fits
+  elg_random_template: /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_{cap}_{i}_clustering.ran.fits
+  lrg_random_template: /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/LRG_main_{cap}_{i}_clustering.ran.fits
+  n_random_files: 18
+  psilim: [0.2, 1.5]    # degrees from rosette centre
+  holes:
+    elg: datafiles/Holes_ELG_SV3_tile{i}_holes.csv
+    lrg: datafiles/Holes_LRG_SV3_tile{i}_holes.csv
+    ntiles: 117
+  solid_angle:          # steradians
+    elg: 0.03693036714443724
+    lrg: 0.035465953279160425
+  matrices:             # incompleteness matrices (built separately with python IncompletenessMatrix.py)
+    elg: datafiles/sv3incmatrix_elg_plusone.npz
+    lrg: datafiles/sv3incmatrix_lrg_plusone.npz
+
+abacus:
+  label: Abacus
+  zname: RSDZ
+  galaxy_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/forFA{mock}.fits
+  target_column: DESI_TARGET
+  zwarn_zero: false     # require ZWARN == 0 (the old random-count cell did, the galaxy-count cell did not)
+  elg_downsample: 0.8062
+  lrg_downsample: 1.0
+  n_mocks: 18           # each mock is one jackknife unit
+  n_random_mocks: 18    # mocks 0..n-1 also get counts around randoms
+  elg_random_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/mock{mock}/ELG_LOP_complete_12_clustering.ran.fits
+  lrg_random_template: /global/cfs/cdirs/desi/survey/catalogs/Y1/mocks/SecondGenMocks/AbacusSummit_v4_2/mock{mock}/LRG_complete_12_clustering.ran.fits
+  box:
+    ra: [130, 223]
+    dec: [-5.25, 3.75]
+  holes:
+    elg: datafiles/forFAelg_tile{i}_holes.csv
+    lrg: datafiles/forFAlrg_tile{i}_holes.csv
+    ntiles: 240
+  solid_angle:
+    elg: 0.2205489466458694
+    lrg: 0.2234280340605831
