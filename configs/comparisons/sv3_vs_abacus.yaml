@@ -15,3 +15,14 @@ runs:                   # any number of catalog runs; the label overrides the ru
     path: runs/abacus
     label: Mock Catalogs
     tracer_label: Mock Catalog    # legend: "Mock Catalog LRGs"
+
+# Sky map of the DESI main-survey and SV3 footprints (Footprint.pdf), made with
+# CiCFootprint.py. Skipped while main or sv3 is empty. main/sv3 take a path or a list
+# of paths (combined); randoms trace the footprint more uniformly than galaxies.
+footprint:
+  main: null            # set to a main-survey randoms (or catalog) file, or a list of them
+  sv3:
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_N_0_clustering.ran.fits
+    - /global/cfs/cdirs/desi/vac/edr/lss/v2.0/LSScats/clustering/ELG_S_0_clustering.ran.fits
+  # optional: main_label, sv3_label, main_color, sv3_color, show_galactic, show_ecliptic,
+  #           main_bins, sv3_bins, main_min, sv3_min, figsize, dpi, ra_col, dec_col, hdu

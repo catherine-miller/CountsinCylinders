@@ -785,11 +785,31 @@ def compare(configpath, overwrite=False, command=""):
     if refkey not in cmp["runs"]:
         raise SystemExit("reference %r is not one of the runs %s" % (refkey, list(cmp["runs"])))
 
+    for key, entry in cmp["runs"].items():
+        path = entry["path"]
+        if os.path.exists(os.path.join(path, "config.yaml")):
+            continue
+        parent = os.path.dirname(os.path.normpath(path)) or "."
+        found = sorted(d for d in os.listdir(parent) if os.path.exists(os.path.join(parent, d, "config.yaml"))) \
+            if os.path.isdir(parent) else []
+        raise SystemExit(
+            "Run %r in %s: %s is not a pipeline run (no %s/config.yaml; paths are relative to the\n"
+            "current folder, %s).\nRun folders in %s: %s\nSet runs.%s.path in the comparison config to one of "
+            "them. A run made by the old pipeline\n(one folder with both SV3 and Abacus) must first be split with: "
+            "python cicpipeline.py migrate runs/OLD"
+            % (key, configpath, path, path, os.getcwd(), parent, ", ".join(found) or "none", key))
     runs = {key: RunData(entry["path"]) for key, entry in cmp["runs"].items()}
     labels = {key: cmp["runs"][key].get("label") or runs[key].label for key in runs}
     #legend prefix before "ELGs"/"LRGs", e.g. "Mock Catalog" for "Mock Catalog LRGs"
     tracerlabels = {key: cmp["runs"][key].get("tracer_label") or labels[key] for key in runs}
     checkComparable(runs)
+    footprint = cmp.get("footprint")
+    if footprint and footprint.get("main") and footprint.get("sv3"):
+        import CiCFootprint
+        CiCFootprint.checkConfig(footprint)    #now, not after the slow figures
+    if os.path.exists(outdir):
+        #--overwrite: start from an empty folder, so no figure from an earlier version is left behind
+        shutil.rmtree(outdir)
     os.makedirs(os.path.join(outdir, "tex"), exist_ok=True)
     startLog(os.path.join(outdir, "log.txt"), "comparison %s" % name)
     with open(os.path.join(outdir, "config.yaml"), "w") as f:
@@ -813,6 +833,13 @@ def compare(configpath, overwrite=False, command=""):
     averageCountsOutputs([runs[k].catalog for k in order], [labels[k] for k in order], outdir,
                          "Average Counts in Cylinders in " + joinLabels(labels[k] for k in order))
 
+    if footprint and footprint.get("main") and footprint.get("sv3"):
+        print("== footprint")
+        import CiCFootprint
+        CiCFootprint.footprintFromConfig(footprint, out("Footprint." + FIGFORMAT))
+    elif footprint is not None:
+        print("== footprint: skipped (set footprint.main and footprint.sv3 in the comparison config)")
+
     tex = []
     for key in others:
         tag = "%s_over_%s" % (key, refkey)
@@ -820,7 +847,7 @@ def compare(configpath, overwrite=False, command=""):
         anymatrices = runs[key].matrices is not None or ref.matrices is not None
         CiCPlot.compare2CatalogsCiC(runs[key].counts, ref.counts, labels[key], labels[refkey], ref.cfg["binmax"],
                                     matrices=[runs[key].matrices, ref.matrices], plot_uncorrected=anymatrices,
-                                    staroffset=0.15, savepath1D=out("CiC1D_%s.%s" % (tag, FIGFORMAT)),
+                                    staroffset=0, savepath1D=out("CiC1D_%s.%s" % (tag, FIGFORMAT)),
                                     savepathBivariate=out("Bivariate_%s.%s" % (tag, FIGFORMAT)))
         plt.close("all")
         print("== %s vs %s: moment ratios" % (labels[key], labels[refkey]))
@@ -1041,6 +1068,10 @@ def main(argv=None):
         raise SystemExit("unknown stage(s): %s" % unknown)
     if args.mocks is not None and not catalogKind(cfg).hasmocks:
         raise SystemExit("--mocks only applies to mock catalogs")
+    if not args.resume and not args.reuse_counts and "counts" not in stages:
+        raise SystemExit("--stages %s without the counts stage needs an existing run: add --run NAME --resume\n"
+                         "to add stages to a run (e.g. --run sv3 --resume --stages report), or --reuse-counts "
+                         "RUNDIR\nto start a new run from an earlier run's counts." % ",".join(stages))
     name = args.run or cfg.get("run_name") or datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
 
     run = Run(cfg, name, resume=args.resume, reuse_counts=args.reuse_counts, command=command)

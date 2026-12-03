@@ -44,7 +44,7 @@ Configs:
     --uncorrected                    no incompleteness correction (same as catalog.matrices: null)
 
 `compare` options:
-    --overwrite                      remake an existing comparison folder
+    --overwrite                      remake an existing comparison folder (it is emptied first)
 
 Stages of a catalog run:
     counts   CiC around the catalog's galaxies (SV3: split by rosette; Abacus: one
@@ -81,6 +81,9 @@ Comparison folder (comparisons/NAME/, NAME defaults to the config file's name):
     config.yaml, log.txt          the comparison config, and for each run its path,
                                   creation time, git commit and config checksum
     NumberDensity.pdf, AverageCounts.pdf, average_counts.ecsv   all runs together
+    Footprint.pdf                 DESI main-survey + SV3 sky map, if the config's footprint:
+                                  section gives the main and sv3 files (CiCFootprint.py;
+                                  also runs on its own: python CiCFootprint.py --help)
     For each run other than the reference ({key}_over_{ref}):
         CiC1D_*.pdf, Bivariate_*.pdf               CiC distributions and ratios
         {elg,lrg}momentratio_*.pdf                 moment ratios, x labels (m,n)

@@ -279,7 +279,7 @@ class jackknifeCiCError:
                                                   density=True,bins=bins) for i in range(ntables)],dtype='object')'''
 
 def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag="", xranges = [5,5,5,5],matrices = [None,None],plot_uncorrected=False,staroffset=0,
-                        savepath1D=None, savepathBivariate=None, ratiolabel=False):
+                        savepath1D=None, savepathBivariate=None, ratiolabel=False, cellvalues=False):
     """Plot and save side-by-side comparison of two CiC distributions.
 
     Builds jackknifeCiCError objects for both catalogs, then produces two figures:
@@ -322,6 +322,10 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     ratiolabel : bool, optional
         If True, write "name1 / name2 Count Probability" beside the bivariate
         colour bar. Off by default.
+    cellvalues : bool, optional
+        If True, print each cell's ratio and its error in the bivariate panels.
+        Off by default (the colour shows the ratio, and red stars mark cells
+        more than 2 sigma from 1).
     """
     if savepath1D is None and figdir is not None:
         savepath1D = figdir+"CiC1D"+figtag+"."+FIGFORMAT
@@ -439,8 +443,9 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
         if z > 0 and (hist2[i][j] != 0):
             errtoprint = np.sqrt((catalog1.elgmultitracer_CiCerr[i][j]/hist1[i][j])**2 + (catalog2.elgmultitracer_CiCerr[i][j]/hist2[i][j])**2)*hist1[i][j]/hist2[i][j]
             if np.abs(1 - z) > 2*errtoprint:
-                ax[0].text(j+staroffset,i+staroffset,"*",color='red',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
-            ax[0].text((j+0.1)-0.5, (i+0.1)-0.5, "{:.2g}".format(z) +"\n" +r" $\pm$ "+ "{:g}".format(round_to_2(errtoprint)), ha='left', va='bottom',
+                ax[0].text(j+staroffset,i+staroffset,"*",color='red',size=22,ha='center',va='center',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
+            if cellvalues:
+                ax[0].text((j+0.1)-0.5, (i+0.1)-0.5, "{:.2g}".format(z) +"\n" +r" $\pm$ "+ "{:g}".format(round_to_2(errtoprint)), ha='left', va='bottom',
                     color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight=600)
             '''if z < errtoprint:
                 ax[0].text(j+0.8-0.5,i+0.6-0.5,"*",color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)'''
@@ -470,8 +475,9 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
         if z > 0 and (hist2[i][j] != 0) and (hist1[i][j] != 0):
             errtoprint = np.sqrt((catalog1.lrgmultitracer_CiCerr[i][j]/hist1[i][j])**2 + (catalog2.lrgmultitracer_CiCerr[i][j]/hist2[i][j])**2)*hist1[i][j]/hist2[i][j]
             if np.abs(1 - z) > 2*errtoprint:
-                ax[1].text(j+staroffset,i+staroffset,"*",color='red',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
-            ax[1].text((j+0.1)-0.5, (i+0.1)-0.5, '{:.2g}'.format(z)+" \n"+r" $\pm$ "+'{:g}'.format(round_to_2(errtoprint)), ha='left', va='bottom',
+                ax[1].text(j+staroffset,i+staroffset,"*",color='red',size=22,ha='center',va='center',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
+            if cellvalues:
+                ax[1].text((j+0.1)-0.5, (i+0.1)-0.5, '{:.2g}'.format(z)+" \n"+r" $\pm$ "+'{:g}'.format(round_to_2(errtoprint)), ha='left', va='bottom',
                     color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight=600)
             '''if z < errtoprint:
                 ax[1].text(j+staroffset,i+staroffset,"*",color='black',size = 14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)'''
