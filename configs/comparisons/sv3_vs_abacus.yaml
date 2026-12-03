@@ -1,0 +1,14 @@
+# SV3 vs Abacus mocks, as in the paper. Run with:
+#   python cicpipeline.py compare configs/comparisons/sv3_vs_abacus.yaml
+# Output goes to comparisons/<name>/ (name defaults to this file's name).
+
+comparisons_dir: comparisons
+reference: sv3          # ratios are <other run> / reference
+
+runs:                   # any number of catalog runs; the label overrides the run's own
+  sv3:
+    path: runs/sv3
+    label: SV3
+  abacus:
+    path: runs/abacus
+    label: Mock Catalogs
