@@ -4,6 +4,12 @@ import matplotlib.patheffects as pe
 from math import floor, log10
 import warnings
 
+#one set of text sizes for every figure made by CiCPlot, CiCMoments and cicpipeline
+LABELSIZE = 15     #axis labels, and the titles of panels inside a multi-panel figure
+TITLESIZE = 18     #figure titles (suptitle, or the title of a single-panel figure)
+#figures are saved in a vector format (paths built by these modules use this extension)
+FIGFORMAT = "pdf"
+
 
 def jackknifeSE(replicates,fullvalue):
     '''
@@ -273,7 +279,7 @@ class jackknifeCiCError:
                                                   density=True,bins=bins) for i in range(ntables)],dtype='object')'''
 
 def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag="", xranges = [5,5,5,5],matrices = [None,None],plot_uncorrected=False,staroffset=0,
-                        savepath1D=None, savepathBivariate=None):
+                        savepath1D=None, savepathBivariate=None, ratiolabel=False):
     """Plot and save side-by-side comparison of two CiC distributions.
 
     Builds jackknifeCiCError objects for both catalogs, then produces two figures:
@@ -294,8 +300,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     binmax : int
         Maximum count bin passed to jackknifeCiCError.
     figdir : str, optional
-        Directory where output figures are saved, as figdir+"CiC1D"+figtag+".png"
-        and figdir+"Bivariate"+figtag+".png". Used only for a figure whose
+        Directory where output figures are saved, as figdir+"CiC1D"+figtag+".pdf"
+        and figdir+"Bivariate"+figtag+".pdf". Used only for a figure whose
         explicit save path below is not given. If None (and no explicit path is
         given), that figure is not saved.
     figtag : str, optional
@@ -308,16 +314,21 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     plot_uncorrected : bool, optional
         If True, also build uncorrected catalogs and overlay them on the ratio panels.
     staroffset : float, optional
-        Coordinate offset for significance-star annotations in bivariate panels.
+        Coordinate offset for the significance stars (red: more than 2 sigma from
+        a ratio of 1) in the bivariate panels.
     savepath1D, savepathBivariate : str, optional
         Full paths to save the 1D and bivariate figures to. Override figdir/figtag.
+        The format follows the extension (use .pdf for vector figures).
+    ratiolabel : bool, optional
+        If True, write "name1 / name2 Count Probability" beside the bivariate
+        colour bar. Off by default.
     """
     if savepath1D is None and figdir is not None:
-        savepath1D = figdir+"CiC1D"+figtag+".png"
+        savepath1D = figdir+"CiC1D"+figtag+"."+FIGFORMAT
     if savepathBivariate is None and figdir is not None:
-        savepathBivariate = figdir+"Bivariate"+figtag+".png"
-    fontsize = 15
-    titlesize = 20
+        savepathBivariate = figdir+"Bivariate"+figtag+"."+FIGFORMAT
+    fontsize = LABELSIZE
+    titlesize = TITLESIZE
     catalog1 = jackknifeCiCError(*cat1,binmax,matrices = matrices[0])
     catalog2 = jackknifeCiCError(*cat2,binmax,matrices = matrices[1])
 
@@ -396,7 +407,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     make1DCiCHist(ax,2,tracers=['LRG','ELG'],xrange=xranges[2])
     make1DCiCHist(ax,3,tracers=['ELG','LRG'],xrange=xranges[3])
     if savepath1D is not None:
-        fig.savefig(savepath1D)
+        fig.savefig(savepath1D, bbox_inches='tight')
 
     def round_to_2(x):
         return round(np.round(x,decimals=2), -int(floor(log10(x))-2))
@@ -409,14 +420,15 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     hist2 = catalog2.elgbivariate
     diff = np.log(hist1)-np.log(hist2)
     fig, ax = plt.subplots(1,2,figsize=(12,4.8),gridspec_kw={'width_ratios': [1, 1.2]})
-    plt.suptitle("Bivariate Counts in Cylinders Distribution in SV3 and Mock Catalogs",fontsize=titlesize)
+    #y > 1 leaves a gap between the supertitle and the panel titles; bbox_inches='tight' keeps it on the page
+    plt.suptitle("Bivariate Counts in Cylinders Distribution in SV3 and Mock Catalogs",fontsize=titlesize,y=1.03)
     #plt.tight_layout()
     pc = ax[0].pcolormesh(binsx,binsy,diff,vmax=np.log(8),vmin=-np.log(8),cmap=cmap)
     #cbar = plt.colorbar(pc,ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
     #cbar.ax.set_yticklabels(['1/8','1/4',"1/2","1",'2','4','8'])
     ax[0].set_title("ELG-Centered Counts",fontsize=fontsize)
-    ax[0].set_xlabel("Counts in Cylinders, ELG Secondaries",fontsize=fontsize)
-    ax[0].set_ylabel("Counts in Cylinders, LRG Secondaries",fontsize=fontsize)
+    ax[0].set_xlabel("Number of ELG Secondaries",fontsize=fontsize)
+    ax[0].set_ylabel("Number of LRG Secondaries",fontsize=fontsize)
     ax[0].set_xlim(-0.5,maxcounts+0.5)
     ax[0].set_ylim(-0.5,maxcounts+0.5)
     ax[0].set_xticks(np.arange(0,6),labels=[str(i) for i in np.arange(0,6)])
@@ -427,7 +439,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
         if z > 0 and (hist2[i][j] != 0):
             errtoprint = np.sqrt((catalog1.elgmultitracer_CiCerr[i][j]/hist1[i][j])**2 + (catalog2.elgmultitracer_CiCerr[i][j]/hist2[i][j])**2)*hist1[i][j]/hist2[i][j]
             if np.abs(1 - z) > 2*errtoprint:
-                ax[0].text(j+staroffset,i+staroffset,"*",color='black',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
+                ax[0].text(j+staroffset,i+staroffset,"*",color='red',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
             ax[0].text((j+0.1)-0.5, (i+0.1)-0.5, "{:.2g}".format(z) +"\n" +r" $\pm$ "+ "{:g}".format(round_to_2(errtoprint)), ha='left', va='bottom',
                     color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight=600)
             '''if z < errtoprint:
@@ -446,8 +458,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     cbar = plt.colorbar(pc,ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
     cbar.ax.set_yticklabels(['1/8','1/4',"1/2","1",'2','4','8'])
     ax[1].set_title("LRG-Centered Counts",fontsize=fontsize)
-    ax[1].set_xlabel("Counts in Cylinders, ELG Secondaries",fontsize=fontsize)
-    ax[1].set_ylabel("Counts in Cylinders, LRG Secondaries",fontsize=fontsize)
+    ax[1].set_xlabel("Number of ELG Secondaries",fontsize=fontsize)
+    ax[1].set_ylabel("Number of LRG Secondaries",fontsize=fontsize)
     ax[1].set_xlim(-0.5,maxcounts+0.5)
     ax[1].set_ylim(-0.5,maxcounts+0.5)
     ax[1].set_xticks(np.arange(0,6),labels=[str(i) for i in np.arange(0,6)])
@@ -458,18 +470,19 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
         if z > 0 and (hist2[i][j] != 0) and (hist1[i][j] != 0):
             errtoprint = np.sqrt((catalog1.lrgmultitracer_CiCerr[i][j]/hist1[i][j])**2 + (catalog2.lrgmultitracer_CiCerr[i][j]/hist2[i][j])**2)*hist1[i][j]/hist2[i][j]
             if np.abs(1 - z) > 2*errtoprint:
-                ax[1].text(j+staroffset,i+staroffset,"*",color='black',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
+                ax[1].text(j+staroffset,i+staroffset,"*",color='red',size=14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)
             ax[1].text((j+0.1)-0.5, (i+0.1)-0.5, '{:.2g}'.format(z)+" \n"+r" $\pm$ "+'{:g}'.format(round_to_2(errtoprint)), ha='left', va='bottom',
                     color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight=600)
             '''if z < errtoprint:
                 ax[1].text(j+staroffset,i+staroffset,"*",color='black',size = 14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)'''
 
-    ax[1].text(7, 0, name1+" / "+name2+" Count Probability",rotation=90, rotation_mode='anchor',transform_rotates_text=True,fontsize=fontsize)
+    if ratiolabel:
+        ax[1].text(7, 0, name1+" / "+name2+" Count Probability",rotation=90, rotation_mode='anchor',transform_rotates_text=True,fontsize=fontsize)
 
     ax[1].set_xlim(-0.5,5.5)
     ax[1].set_ylim(-0.5,5.5)
     if savepathBivariate is not None:
-        fig.savefig(savepathBivariate)
+        fig.savefig(savepathBivariate, bbox_inches='tight')
     #the (matrix-corrected) catalog objects, so callers can reuse them without rebuilding
     return catalog1, catalog2
 
@@ -509,11 +522,11 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True, savepath=None):
         If True, draw the ratio curves on the current axes.
     savepath : str or False, optional
         Path to save the figure to. If None, it is saved to the old default
-        "forpaper/ratio"+name+".png". Pass False to not save it. Ignored when
+        "forpaper/ratio"+name+".pdf". Pass False to not save it. Ignored when
         plot is False.
     """
-    titlesize=15
-    textsize=15
+    titlesize=TITLESIZE
+    textsize=LABELSIZE
     def getHist(catalog,tracers):
         match tracers:
             case ["ELG","ELG"]:
@@ -616,9 +629,9 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True, savepath=None):
         plt.xlim(-0.5,6.5)
         plt.ylim(0,1.1)
         if savepath is None:
-            savepath = "forpaper/ratio"+name+".png"
+            savepath = "forpaper/ratio"+name+"."+FIGFORMAT
         if savepath is not False:
-            plt.savefig(savepath,dpi=300)
+            plt.savefig(savepath,bbox_inches='tight')
     ratios = np.array([elgelgrat, lrglrgrat, elglrgrat, lrgelgrat])
     ratioerrs = np.array([elgelgerr, lrglrgerr, elglrgerr, lrgelgerr])
     return ratios, ratioerrs
@@ -681,9 +694,9 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
         else:
             ax.bar(categories, means[i], yerr=err, hatch=hatches[(i-1) % len(hatches)], color='none',
                    edgecolor=edgecolors[(i-1) % len(edgecolors)], capsize=2, label=name)
-    ax.set_ylabel(ylabel, fontsize=15)
-    ax.set_title(title)
+    ax.set_ylabel(ylabel, fontsize=LABELSIZE)
+    ax.set_title(title, fontsize=TITLESIZE)
     ax.legend()
     if savepath is not None:
-        ax.figure.savefig(savepath)
+        ax.figure.savefig(savepath, bbox_inches='tight')
     return ax, means, errors

@@ -33,7 +33,7 @@ Folders:
         matrices/         the run's own copies of its incompleteness matrices + SOURCE.yaml
         moments/          {elg,lrg}_{momsimple,momfactorial,ntilde,nz,vcyl,npcf}.ecsv,
                           randoms_{elg,lrg}_{momsimple,ntilde}.ecsv, nz.ecsv, settings.yaml
-        report/           NumberDensity.png, simple{ELG,LRG}.png, average_counts.*, tex/
+        report/           NumberDensity.pdf, simple{ELG,LRG}.pdf, average_counts.*, tex/
     comparisons/<name>/   one comparison
         config.yaml       the comparison config + provenance, and which runs it used
         log.txt, figures and tables, tex/
@@ -60,6 +60,7 @@ import yaml
 from astropy.table import Table, vstack
 
 import CiCCatalogs
+from CiCPlot import FIGFORMAT
 
 STAGES = ["counts", "moments", "report"]
 TRACERS = ["elg", "lrg"]
@@ -104,7 +105,7 @@ def countSettings(cfg):
     """
     keep = {key: cfg[key] for key in ["cylinder", "zlim", "R_hole_deg", "seed"]}
     catalog = copy.deepcopy(cfg["catalog"])
-    for key in ["solid_angle", "matrices", "label"]:
+    for key in ["solid_angle", "matrices", "label", "tracer_label"]:
         catalog.pop(key, None)
     keep["catalog"] = catalog
     return keep
@@ -564,7 +565,7 @@ def averageCountsOutputs(catalogs, labels, outdir, title):
     """Bar plot + ecsv + LaTeX table of the average counts of one or more catalogs."""
     import CiCPlot
     ax, means, errors = CiCPlot.plotAverageCountsBar(catalogs, labels, title=title,
-                                                     savepath=os.path.join(outdir, "AverageCounts.png"))
+                                                     savepath=os.path.join(outdir, "AverageCounts." + FIGFORMAT))
     plt.close("all")
     combos = ["ELG around ELGs", "LRG around LRGs", "ELG around LRGs", "LRG around ELGs"]
     columns, names = [combos], ["Counts"]
@@ -581,8 +582,16 @@ def averageCountsOutputs(catalogs, labels, outdir, title):
     writeLatex(os.path.join(outdir, "tex"), "average_counts", "\n".join(lines))
 
 
+def joinLabels(labels):
+    """["SV3", "Mock Catalogs"] -> "SV3 and Mock Catalogs"; three or more: "A, B and C"."""
+    labels = list(labels)
+    return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+
+
 def plotNumberDensities(entries, savepath, title):
-    """entries: list of (label, nz table from moments/nz.ecsv)."""
+    """entries: list of (legend prefix, nz table from moments/nz.ecsv); the legend
+    reads "<prefix> ELGs" / "<prefix> LRGs"."""
+    from CiCPlot import LABELSIZE, TITLESIZE
     fig, ax = plt.subplots()
     colors = {"elg": "blue", "lrg": "red"}
     styles = ["solid", "dotted", "dashed", "dashdot"]
@@ -591,9 +600,9 @@ def plotNumberDensities(entries, savepath, title):
         for t in TRACERS:
             ax.errorbar(centers, nz[t], yerr=nz[t + "_err"], color=colors[t], linestyle=style, capsize=3,
                         label="%s %ss" % (label, t.upper()))
-    ax.set_title(title)
-    ax.set_xlabel("Redshift")
-    ax.set_ylabel(r"Number Density (Mpc$^{-3}$)")
+    ax.set_title(title, fontsize=TITLESIZE)
+    ax.set_xlabel("Redshift", fontsize=LABELSIZE)
+    ax.set_ylabel(r"Number Density (Mpc$^{-3}$)", fontsize=LABELSIZE)
     formatter = matplotlib.ticker.ScalarFormatter(useMathText=True)
     formatter.set_powerlimits((0, 0))
     ax.yaxis.set_major_formatter(formatter)
@@ -608,7 +617,8 @@ def stageReport(run):
     data = RunData(run.dir)
     label = data.label
     print("== n(z), average counts")
-    plotNumberDensities([(label, data.nz)], run.path("report", "NumberDensity.png"),
+    plotNumberDensities([(data.cfg["catalog"].get("tracer_label", label), data.nz)],
+                        run.path("report", "NumberDensity." + FIGFORMAT),
                         "Tracer Number Density in %s" % label)
     averageCountsOutputs([data.catalog], [label], run.path("report"),
                          "Average Counts in Cylinders in %s" % label)
@@ -777,6 +787,8 @@ def compare(configpath, overwrite=False, command=""):
 
     runs = {key: RunData(entry["path"]) for key, entry in cmp["runs"].items()}
     labels = {key: cmp["runs"][key].get("label") or runs[key].label for key in runs}
+    #legend prefix before "ELGs"/"LRGs", e.g. "Mock Catalog" for "Mock Catalog LRGs"
+    tracerlabels = {key: cmp["runs"][key].get("tracer_label") or labels[key] for key in runs}
     checkComparable(runs)
     os.makedirs(os.path.join(outdir, "tex"), exist_ok=True)
     startLog(os.path.join(outdir, "log.txt"), "comparison %s" % name)
@@ -794,10 +806,12 @@ def compare(configpath, overwrite=False, command=""):
     out = functools.partial(os.path.join, outdir)
 
     print("== n(z), average counts")
-    plotNumberDensities([(labels[k], runs[k].nz) for k in runs], out("NumberDensity.png"),
-                        "Tracer Number Density: " + ", ".join(labels[k] for k in runs))
-    averageCountsOutputs([runs[k].catalog for k in runs], [labels[k] for k in runs], outdir,
-                         "Average Counts in Cylinders: " + ", ".join(labels[k] for k in runs))
+    #the reference run first, whatever the order in the YAML ("SV3 and Mock Catalogs")
+    order = [refkey] + others
+    plotNumberDensities([(tracerlabels[k], runs[k].nz) for k in order], out("NumberDensity." + FIGFORMAT),
+                        "Tracer Number Density in " + joinLabels(labels[k] for k in order))
+    averageCountsOutputs([runs[k].catalog for k in order], [labels[k] for k in order], outdir,
+                         "Average Counts in Cylinders in " + joinLabels(labels[k] for k in order))
 
     tex = []
     for key in others:
@@ -806,8 +820,8 @@ def compare(configpath, overwrite=False, command=""):
         anymatrices = runs[key].matrices is not None or ref.matrices is not None
         CiCPlot.compare2CatalogsCiC(runs[key].counts, ref.counts, labels[key], labels[refkey], ref.cfg["binmax"],
                                     matrices=[runs[key].matrices, ref.matrices], plot_uncorrected=anymatrices,
-                                    staroffset=0.15, savepath1D=out("CiC1D_%s.png" % tag),
-                                    savepathBivariate=out("Bivariate_%s.png" % tag))
+                                    staroffset=0.15, savepath1D=out("CiC1D_%s.%s" % (tag, FIGFORMAT)),
+                                    savepathBivariate=out("Bivariate_%s.%s" % (tag, FIGFORMAT)))
         plt.close("all")
         print("== %s vs %s: moment ratios" % (labels[key], labels[refkey]))
         for t in TRACERS:
@@ -819,10 +833,10 @@ def compare(configpath, overwrite=False, command=""):
                 continue
             CM.plotMomentRatio(ratios["momsimple"], "%s Primaries" % T,
                                label="Ratio of Moments (%s / %s)" % (labels[key], labels[refkey]),
-                               savepath=out("%smomentratio_%s.png" % (t, tag)))
+                               savepath=out("%smomentratio_%s.%s" % (t, tag, FIGFORMAT)))
             CM.plotMomentRatio(ratios["npcf"], "%s Primaries" % T,
                                label=r"Ratio of $\bar{\xi}$ (%s / %s)" % (labels[key], labels[refkey]),
-                               savepath=out("%smomentratio_npcf_%s.png" % (t, tag)))
+                               savepath=out("%smomentratio_npcf_%s.%s" % (t, tag, FIGFORMAT)))
             plt.close("all")
             writeLatex(out("tex"), "ratio_%s_%s_momsimple" % (tag, t), CM.printMomentTableLaTeX(
                 ratios["momsimple"], "Moments of %s-Centered Counts in Cylinders Distribution: Ratio of %s to %s"

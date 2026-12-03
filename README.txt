@@ -33,6 +33,8 @@ Configs:
     configs/comparisons/sv3_vs_abacus.yaml
         Which runs to compare, their labels in the figures, and the reference run
         (ratios are <other run> / reference). Any number of runs can be listed.
+        An optional tracer_label per run sets the legend prefix in the n(z) plot
+        (e.g. tracer_label: Mock Catalog gives "Mock Catalog LRGs").
 
 `run` options:
     --stages counts,moments,report   run only some stages (always in this order)
@@ -72,17 +74,17 @@ folder, so any file can be read directly by its path.
                   Rebuilding the matrices in datafiles/ later does not change this run.
     moments/      {elg,lrg}_{momsimple,momfactorial,ntilde,nz,vcyl,npcf}.ecsv,
                   randoms_{elg,lrg}_{momsimple,ntilde}.ecsv, nz.ecsv, settings.yaml
-    report/       NumberDensity.png, AverageCounts.png, average_counts.ecsv,
-                  simple{ELG,LRG}.png, tex/*.tex (one file per table + all_moment_tables.tex)
+    report/       NumberDensity.pdf, AverageCounts.pdf, average_counts.ecsv,
+                  simple{ELG,LRG}.pdf, tex/*.tex (one file per table + all_moment_tables.tex)
 
 Comparison folder (comparisons/NAME/, NAME defaults to the config file's name):
     config.yaml, log.txt          the comparison config, and for each run its path,
                                   creation time, git commit and config checksum
-    NumberDensity.png, AverageCounts.png, average_counts.ecsv   all runs together
+    NumberDensity.pdf, AverageCounts.pdf, average_counts.ecsv   all runs together
     For each run other than the reference ({key}_over_{ref}):
-        CiC1D_*.png, Bivariate_*.png               CiC distributions and ratios
-        {elg,lrg}momentratio_*.png                 moment ratios, x labels (m,n)
-        {elg,lrg}momentratio_npcf_*.png            xi-bar ratios
+        CiC1D_*.pdf, Bivariate_*.pdf               CiC distributions and ratios
+        {elg,lrg}momentratio_*.pdf                 moment ratios, x labels (m,n)
+        {elg,lrg}momentratio_npcf_*.pdf            xi-bar ratios
         ratio_*_{elg,lrg}_{moment}.ecsv            the ratio tables
     tex/                          ratio tables, all_ratio_tables.tex, average_counts.tex
 
@@ -126,7 +128,7 @@ Making plots from runs in a notebook (ExploreRun.ipynb is a starting point):
     sv3.counts, sv3.randoms, sv3.matrices # per-rosette / per-mock tables, matrices
     sv3.nz, sv3.moment("elg", "momsimple")
     momentRatio(ab, sv3, "elg", "npcf")   # ratio table, for CiCMoments.plotMomentRatio
-    sv3.outpath("myplot.png")             # save into runs/sv3/notebook/
+    sv3.outpath("myplot.pdf")             # save into runs/sv3/notebook/
   Everything loads on first use, with the run's own settings (rosettes, binmax, matrices).
 
 CiCCatalogs.py

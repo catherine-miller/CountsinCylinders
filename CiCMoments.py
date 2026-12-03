@@ -14,6 +14,7 @@ import matplotlib
 import matplotlib.patheffects as pe
 from math import log10, floor, comb
 import scipy.stats
+from CiCPlot import LABELSIZE, TITLESIZE, FIGFORMAT
 
 
 matplotlib.rcParams['mathtext.fontset'] = 'stix'
@@ -474,18 +475,19 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
             on the x-axis.
         scientific: If True, format values in scientific notation; otherwise use fixed
             decimal with 3 significant figures.
-        filename: Output path (without extension); saved as filename + ".png".
+        filename: Output path (without extension); saved as filename + ".pdf".
     """
     fig , ax = plt.subplots()
     if lrg:
-        ax.set_ylabel("ELG Order")
-        ax.set_xlabel("LRG Order")
+        ax.set_ylabel("ELG Order",fontsize=LABELSIZE)
+        ax.set_xlabel("LRG Order",fontsize=LABELSIZE)
     else:
-        ax.set_ylabel("LRG Order")
-        ax.set_xlabel("ELG Order")
+        ax.set_ylabel("LRG Order",fontsize=LABELSIZE)
+        ax.set_xlabel("ELG Order",fontsize=LABELSIZE)
     def textpos(order):
         return 0.1 + 0.2*np.array(order)
-    plt.rcParams['font.size'] = 16
+    #(this used to set plt.rcParams['font.size'] = 16, which changed every later figure too)
+    ax.tick_params(labelsize=LABELSIZE)
     plt.plot([-0.5,-0.5],[0.5,3.5],color='black')
     plt.plot([0.5,0.5],[-0.5,3.5],color='black')
     plt.plot([1.5,1.5],[-0.5,2.5],color='black')
@@ -498,7 +500,7 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
     plt.plot([-0.5,0.5],[3.5,3.5],color='black')
     ax.set_xticks([0,1,2,3])
     ax.set_yticks([0,1,2,3])
-    ax.set_title(title)
+    ax.set_title(title,fontsize=TITLESIZE)
     ax.tick_params(axis='x', which='both', bottom=False, top=False)
     ax.tick_params(axis='y', which='both', left=False, right=False)
     for moment in table:
@@ -523,7 +525,7 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
          spine.set_visible(False)
     plt.tight_layout()
     plt.gcf().set_size_inches(7, 5)
-    plt.savefig(filename +".png",dpi=199)
+    plt.savefig(filename+"."+FIGFORMAT,bbox_inches='tight')
 
 
 def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Moments (Mock / SV3)",ax=None):
@@ -532,14 +534,14 @@ def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Momen
     The x axis is categorical, labelled "(m,n)" for ELG order m and LRG order n, with
     the orders sorted by total order m+n (then by ELG order), so the noisier high-order
     moments sit to the right. A dashed line marks a ratio of 1, and points more than
-    2 sigma from 1 are starred. Works for any maxorder.
+    2 sigma from 1 are drawn in red (point and error bar). Works for any maxorder.
 
     Args:
         ratio: Table from momentRatio (columns "ELG Order, LRG Order", "Moment",
             "Standard Error").
         title: Plot title.
         savepath: If given, the figure is saved here.
-        asterisks: Extra (elg_order, lrg_order) points to star by hand.
+        asterisks: Extra (elg_order, lrg_order) points to mark in red by hand.
         label: y-axis label.
         ax: Axes to draw on. A new figure is made if None.
 
@@ -556,16 +558,16 @@ def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Momen
     else:
         fig = ax.figure
     ax.axhline(1,color='gray',linestyle='--',linewidth=1,zorder=0)
-    ax.errorbar(x,values,yerr=errors,fmt='o',color='black',capsize=3)
-    starred = {o for o, v, e in zip(orders,values,errors) if np.abs(v - 1) > 2*e} | set(map(tuple,asterisks))
-    for xi, o, v, e in zip(x,orders,values,errors):
-        if o in starred:
-            ax.text(xi,v + e,"*",ha='center',va='bottom',size=20,weight=600)
+    flagged = {o for o, v, e in zip(orders,values,errors) if np.abs(v - 1) > 2*e} | set(map(tuple,asterisks))
+    red = np.array([o in flagged for o in orders],dtype=bool)
+    for mask, color in [(~red,'black'), (red,'red')]:
+        if mask.any():
+            ax.errorbar(x[mask],values[mask],yerr=errors[mask],fmt='o',color=color,capsize=3)
     ax.set_xticks(x)
     ax.set_xticklabels(["(%d,%d)" % o for o in orders])
-    ax.set_xlabel(r"(ELG order $m$, LRG order $n$)",fontsize=14)
-    ax.set_ylabel(label,fontsize=14)
-    ax.set_title(title,fontsize=16)
+    ax.set_xlabel(r"(ELG order $m$, LRG order $n$)",fontsize=LABELSIZE)
+    ax.set_ylabel(label,fontsize=LABELSIZE)
+    ax.set_title(title,fontsize=TITLESIZE)
     ax.margins(y=0.15)
     if savepath is not None:
         fig.savefig(savepath,bbox_inches='tight')
