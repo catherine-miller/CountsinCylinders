@@ -528,7 +528,7 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
     plt.savefig(filename+"."+FIGFORMAT,bbox_inches='tight')
 
 
-def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Moments (Mock / SV3)",ax=None):
+def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Moments\n(Mock / SV3)",ax=None):
     """1D plot of a moment-ratio table: one point with error bar per (ELG order, LRG order).
 
     The x axis is categorical, labelled "(m,n)" for ELG order m and LRG order n, with
@@ -554,7 +554,7 @@ def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Momen
     x = np.arange(len(rows))
 
     if ax is None:
-        fig, ax = plt.subplots(figsize=(7,4.5))
+        fig, ax = plt.subplots(figsize=(8,6))
     else:
         fig = ax.figure
     ax.axhline(1,color='gray',linestyle='--',linewidth=1,zorder=0)

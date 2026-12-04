@@ -588,11 +588,28 @@ def joinLabels(labels):
     return labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
 
 
+def plotMomentRatioPanels(ratios, ylabel, savepath,
+                          title="Moments of the Counts-in-Cylinders Distribution $\\mu_{m,n}$:\nRatio of Mock to SV3"):
+    """The ELG- and LRG-centered moment ratios side by side, one panel per tracer.
+    ratios: {tracer: ratio table from momentRatio}."""
+    import CiCMoments as CM
+    from CiCPlot import LABELSIZE, TITLESIZE
+    fig, axes = plt.subplots(1, len(ratios), figsize=(16, 7), layout="constrained")
+    for i, (ax, (t, ratio)) in enumerate(zip(np.atleast_1d(axes), ratios.items())):
+        CM.plotMomentRatio(ratio, "%s Primaries" % t.upper(), label=ylabel if i == 0 else "", ax=ax)
+        ax.set_title("%s Primaries" % t.upper(), fontsize=LABELSIZE)   #panel title, not figure title
+        ax.set_xlabel("")
+    fig.supxlabel(r"(ELG order $m$, LRG order $n$)", fontsize=LABELSIZE)
+    fig.suptitle(title, fontsize=TITLESIZE)
+    fig.savefig(savepath, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plotNumberDensities(entries, savepath, title):
     """entries: list of (legend prefix, nz table from moments/nz.ecsv); the legend
     reads "<prefix> ELGs" / "<prefix> LRGs"."""
-    from CiCPlot import LABELSIZE, TITLESIZE
-    fig, ax = plt.subplots()
+    from CiCPlot import LABELSIZE, TITLESIZE, wrapTitle
+    fig, ax = plt.subplots(figsize=(8,6.5))
     colors = {"elg": "blue", "lrg": "red"}
     styles = ["solid", "dotted", "dashed", "dashdot"]
     for (label, nz), style in zip(entries, styles * len(entries)):
@@ -600,7 +617,7 @@ def plotNumberDensities(entries, savepath, title):
         for t in TRACERS:
             ax.errorbar(centers, nz[t], yerr=nz[t + "_err"], color=colors[t], linestyle=style, capsize=3,
                         label="%s %ss" % (label, t.upper()))
-    ax.set_title(title, fontsize=TITLESIZE)
+    ax.set_title(wrapTitle(title), fontsize=TITLESIZE)
     ax.set_xlabel("Redshift", fontsize=LABELSIZE)
     ax.set_ylabel(r"Number Density (Mpc$^{-3}$)", fontsize=LABELSIZE)
     formatter = matplotlib.ticker.ScalarFormatter(useMathText=True)
@@ -848,21 +865,25 @@ def compare(configpath, overwrite=False, command=""):
         CiCPlot.compare2CatalogsCiC(runs[key].counts, ref.counts, labels[key], labels[refkey], ref.cfg["binmax"],
                                     matrices=[runs[key].matrices, ref.matrices], plot_uncorrected=anymatrices,
                                     staroffset=0, savepath1D=out("CiC1D_%s.%s" % (tag, FIGFORMAT)),
-                                    savepathBivariate=out("Bivariate_%s.%s" % (tag, FIGFORMAT)))
+                                    savepathBivariate=out("Bivariate_%s.%s" % (tag, FIGFORMAT)),
+                                    savepathDistributions=out("CiC1Ddist_%s.%s" % (tag, FIGFORMAT)),
+                                    savepathRatios=out("CiC1Dratio_%s.%s" % (tag, FIGFORMAT)))
         plt.close("all")
         print("== %s vs %s: moment ratios" % (labels[key], labels[refkey]))
+        simple = {}    #tracer -> momsimple ratio table, for the two-panel figure
         for t in TRACERS:
             T = t.upper()
             ratios = {m: momentRatio(runs[key], ref, t, m) for m in RATIO_MOMENTS}
+            simple[t] = ratios["momsimple"]
             for m, ratio in ratios.items():
                 ratio.write(out("ratio_%s_%s_%s.ecsv" % (tag, t, m)), format="ascii.ecsv", overwrite=True)
             if ref.cfg["maxorder"] != 3:
                 continue
             CM.plotMomentRatio(ratios["momsimple"], "%s Primaries" % T,
-                               label="Ratio of Moments (%s / %s)" % (labels[key], labels[refkey]),
+                               label="Ratio of Moments\n(%s / %s)" % (labels[key], labels[refkey]),
                                savepath=out("%smomentratio_%s.%s" % (t, tag, FIGFORMAT)))
             CM.plotMomentRatio(ratios["npcf"], "%s Primaries" % T,
-                               label=r"Ratio of $\bar{\xi}$ (%s / %s)" % (labels[key], labels[refkey]),
+                               label="Ratio of $\\bar{\\xi}$\n(%s / %s)" % (labels[key], labels[refkey]),
                                savepath=out("%smomentratio_npcf_%s.%s" % (t, tag, FIGFORMAT)))
             plt.close("all")
             writeLatex(out("tex"), "ratio_%s_%s_momsimple" % (tag, t), CM.printMomentTableLaTeX(
@@ -871,6 +892,9 @@ def compare(configpath, overwrite=False, command=""):
             writeLatex(out("tex"), "ratio_%s_%s_npcf" % (tag, t), CM.printMomentTableLaTeX(
                 ratios["npcf"], r"$\bar{\xi}$: Ratio of %s to %s, %s-Centered" % (labels[key], labels[refkey], T),
                 lrg=(t == "lrg")), tex)
+        if ref.cfg["maxorder"] == 3:
+            plotMomentRatioPanels(simple, "Ratio of Moments\n(%s / %s)" % (labels[key], labels[refkey]),
+                                  out("momentratio_%s.%s" % (tag, FIGFORMAT)))
     if tex:
         writeLatex(out("tex"), "all_ratio_tables", "\n\n".join(tex))
     print("\nDone. Outputs are in " + outdir)

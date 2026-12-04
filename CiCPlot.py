@@ -5,8 +5,15 @@ from math import floor, log10
 import warnings
 
 #one set of text sizes for every figure made by CiCPlot, CiCMoments and cicpipeline
-LABELSIZE = 15     #axis labels, and the titles of panels inside a multi-panel figure
-TITLESIZE = 18     #figure titles (suptitle, or the title of a single-panel figure)
+LABELSIZE = 30     #axis labels, and the titles of panels inside a multi-panel figure
+TITLESIZE = 36     #figure titles (suptitle, or the title of a single-panel figure)
+
+
+def wrapTitle(text, width=28):
+    """Break a long title into lines of at most ~width characters, so it fits a
+    single-panel figure at TITLESIZE."""
+    import textwrap
+    return "\n".join(textwrap.wrap(text, width)) if "\n" not in text else text
 #figures are saved in a vector format (paths built by these modules use this extension)
 FIGFORMAT = "pdf"
 
@@ -279,7 +286,8 @@ class jackknifeCiCError:
                                                   density=True,bins=bins) for i in range(ntables)],dtype='object')'''
 
 def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag="", xranges = [5,5,5,5],matrices = [None,None],plot_uncorrected=False,staroffset=0,
-                        savepath1D=None, savepathBivariate=None, ratiolabel=False, cellvalues=False):
+                        savepath1D=None, savepathBivariate=None, cellvalues=False,
+                        savepathDistributions=None, savepathRatios=None):
     """Plot and save side-by-side comparison of two CiC distributions.
 
     Builds jackknifeCiCError objects for both catalogs, then produces two figures:
@@ -319,9 +327,10 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     savepath1D, savepathBivariate : str, optional
         Full paths to save the 1D and bivariate figures to. Override figdir/figtag.
         The format follows the extension (use .pdf for vector figures).
-    ratiolabel : bool, optional
-        If True, write "name1 / name2 Count Probability" beside the bivariate
-        colour bar. Off by default.
+    savepathDistributions, savepathRatios : str, optional
+        If given, also save the top row (the four distributions) and the bottom
+        row (the four ratios) of the 1D figure as two separate figures. Not made
+        from figdir: only when a path is given.
     cellvalues : bool, optional
         If True, print each cell's ratio and its error in the bivariate panels.
         Off by default (the colour shows the ratio, and red stars mark cells
@@ -342,76 +351,91 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     cmap = 'RdYlBu_r'
     bins = np.arange(-0.5,binmax+0.5,step=1)
     
-    def make1DCiCHist(ax, index, tracers=["ELG","ELG"],xrange = 5):
-        def getHist(catalog):
-            match tracers:
-                case ["ELG","ELG"]:
-                    hist = catalog.elghistcomb
-                    err = catalog.elg_CiCerr
-                case ["LRG","LRG"]:
-                    hist = catalog.lrghistcomb
-                    err = catalog.lrg_CiCerr
-                case ["ELG","LRG"]:
-                    hist = catalog.elglrghistcomb
-                    err = catalog.elglrg_CiCerr
-                case ["LRG","ELG"]:
-                    hist = catalog.lrgelghistcomb
-                    err = catalog.lrgelg_CiCerr
-            return hist, err
-        hist1, err1 = getHist(catalog1)
-        hist2, err2 = getHist(catalog2)
-        #fig,ax = plt.subplots(2,gridspec_kw={'height_ratios': [2, 1]},figsize=(7,7))
-        ax[1,index].set_xlabel("Counts in Cylinders",fontsize=fontsize)
-        ax[0,index].set_title(tracers[0]+" Counts Around "+tracers[1]+"s",fontsize=fontsize)
-        ax[0,index].tick_params(
-            axis='x',          # changes apply to the x-axis
-            which='both',      # both major and minor ticks are affected
-            bottom=False,      # ticks along the bottom edge are off
-            top=False,         # ticks along the top edge are off
-            labelbottom=False)
-        ax[1,index].set_xticks(np.arange(xrange + 1))
-        ax[0,index].set_xlim(-0.5,xrange + 0.5)
-        ax[0,index].set_ylim(1e-6,1.5)
-        ax[1,index].set_xlim(-0.5,xrange + 0.5)
-        ax[0,index].bar(bins[:-1], hist1, label=name1, yerr = err1,align='edge',
+    def getHist(catalog, tracers):
+        match tracers:
+            case ["ELG","ELG"]:
+                return catalog.elghistcomb, catalog.elg_CiCerr
+            case ["LRG","LRG"]:
+                return catalog.lrghistcomb, catalog.lrg_CiCerr
+            case ["ELG","LRG"]:
+                return catalog.elglrghistcomb, catalog.elglrg_CiCerr
+            case ["LRG","ELG"]:
+                return catalog.lrgelghistcomb, catalog.lrgelg_CiCerr
+
+    def drawDistribution(ax, tracers, xrange, xaxis):
+        """Bars of both catalogs. xaxis: draw x ticks and label (False when a ratio panel sits below)."""
+        hist1, err1 = getHist(catalog1, tracers)
+        hist2, err2 = getHist(catalog2, tracers)
+        ax.set_title(tracers[0]+" Counts\nAround "+tracers[1]+"s",fontsize=fontsize)
+        if xaxis:
+            ax.set_xticks(np.arange(xrange + 1))
+        else:
+            ax.tick_params(axis='x', which='both', bottom=False, top=False, labelbottom=False)
+        ax.set_xlim(-0.5,xrange + 0.5)
+        ax.set_ylim(1e-6,1.5)
+        ax.bar(bins[:-1], hist1, label=name1, yerr = err1,align='edge',
                 edgecolor='purple',ecolor='purple',capsize=2,color="none",hatch='///')
-        ax[0,index].bar(bins[:-1], hist2, label=name2,alpha=0.6, yerr = err2,align='edge',
+        ax.bar(bins[:-1], hist2, label=name2,alpha=0.6, yerr = err2,align='edge',
                 edgecolor='green',ecolor='green',capsize=2,color='green')
-        ax[0,index].set_yscale("log")
-    
-        #ratio of 2 catalogs
-        ratio = hist1/hist2
+        ax.set_yscale("log")
 
-        ratio_err = np.sqrt((err1/hist2)**2 + (hist1/hist2**2*err2)**2)
+    def drawRatio(ax, tracers, xrange, title):
+        """Ratio catalog1/catalog2 (and the uncorrected ratio if plot_uncorrected)."""
+        def ratioAndError(c1, c2):
+            hist1, err1 = getHist(c1, tracers)
+            hist2, err2 = getHist(c2, tracers)
+            return hist1/hist2, np.sqrt((err1/hist2)**2 + (hist1/hist2**2*err2)**2)
+        if title:
+            ax.set_title(tracers[0]+" Counts\nAround "+tracers[1]+"s",fontsize=fontsize)
         if plot_uncorrected:
-            #only built when plot_uncorrected is set, so these must stay inside the guard
-            hist_uncorrected1, err_uncorrected1 = getHist(catalog_uncorrected1)
-            hist_uncorrected2, err_uncorrected2 = getHist(catalog_uncorrected2)
-            ratio_uncorrected = hist_uncorrected1/hist_uncorrected2
-            ratio_uncorrected_err = np.sqrt((err_uncorrected1/hist_uncorrected2)**2 + (hist_uncorrected1/hist_uncorrected2**2*err_uncorrected2)**2)
-            ax[1,index].errorbar(bins[:-1]+0.5,ratio_uncorrected,yerr=ratio_uncorrected_err,color='gray',capsize=2,label='Uncorrected')
-        ax[1,index].errorbar(bins[:-1]+0.5,ratio,yerr=ratio_err,color='black',capsize=2,label='Corrected')
-        ax[1,index].plot([-0.5,xrange+0.5],[1,1],color='black',linestyle='dotted')
-        #ax[1].set_ylim(0,2)
-        ax[1,index].set_ylim(0,2)
-        plt.subplots_adjust(hspace=0.04)
-        if index == 3:
-            ax[0,3].legend()
-            ax[1,3].legend()
-        
-        #plt.savefig(figdir+tracers[0]+"_"+tracers[1]+"_"+figtag+".png")
+            ratio_u, err_u = ratioAndError(catalog_uncorrected1, catalog_uncorrected2)
+            ax.errorbar(bins[:-1]+0.5,ratio_u,yerr=err_u,color='gray',capsize=2,label='Uncorrected')
+        ratio, ratio_err = ratioAndError(catalog1, catalog2)
+        ax.errorbar(bins[:-1]+0.5,ratio,yerr=ratio_err,color='black',capsize=2,label='Corrected')
+        ax.plot([-0.5,xrange+0.5],[1,1],color='black',linestyle='dotted')
+        ax.set_xticks(np.arange(xrange + 1))
+        ax.set_xlim(-0.5,xrange + 0.5)
+        ax.set_ylim(0,2)
 
-    fig,ax = plt.subplots(2,4,gridspec_kw={'height_ratios': [2, 1]},figsize=(14,7))
-    plt.suptitle("Counts in Cylinders in SV3 and Mock Catalogs",fontsize=titlesize)
-    
-    make1DCiCHist(ax,0,tracers=['LRG','LRG'],xrange=xranges[0])
-    ax[1,0].set_ylabel("Ratio of \n Mocks to SV3",fontsize = fontsize)
+    panels = [(['LRG','LRG'], xranges[0]), (['ELG','ELG'], xranges[1]),
+              (['LRG','ELG'], xranges[2]), (['ELG','LRG'], xranges[3])]
+    ratioylabel = "Ratio of \n Mocks to SV3"
+
+    #combined figure: distributions on top, ratios below
+    #constrained layout keeps the large labels and titles from overlapping
+    fig,ax = plt.subplots(2,4,gridspec_kw={'height_ratios': [2, 1]},figsize=(14,9),layout='constrained')
+    fig.get_layout_engine().set(hspace=0, h_pad=0.02)
+    fig.suptitle("Counts in Cylinders in SV3 and Mock Catalogs",fontsize=titlesize)
+    fig.supxlabel("Counts in Cylinders",fontsize=fontsize)
+    for i, (tracers, xrange) in enumerate(panels):
+        drawDistribution(ax[0,i], tracers, xrange, xaxis=False)
+        drawRatio(ax[1,i], tracers, xrange, title=False)
     ax[0,0].set_ylabel("Probability",fontsize=fontsize)
-    make1DCiCHist(ax,1,tracers=['ELG','ELG'],xrange=xranges[1])
-    make1DCiCHist(ax,2,tracers=['LRG','ELG'],xrange=xranges[2])
-    make1DCiCHist(ax,3,tracers=['ELG','LRG'],xrange=xranges[3])
+    ax[1,0].set_ylabel(ratioylabel,fontsize = fontsize)
+    ax[0,3].legend()
+    ax[1,3].legend()
     if savepath1D is not None:
         fig.savefig(savepath1D, bbox_inches='tight')
+
+    #the same two rows as separate figures
+    if savepathDistributions is not None:
+        fig,ax = plt.subplots(1,4,figsize=(14,6.5),layout='constrained')
+        fig.suptitle("Counts in Cylinders in SV3 and Mock Catalogs",fontsize=titlesize)
+        fig.supxlabel("Counts in Cylinders",fontsize=fontsize)
+        for i, (tracers, xrange) in enumerate(panels):
+            drawDistribution(ax[i], tracers, xrange, xaxis=True)
+        ax[0].set_ylabel("Probability",fontsize=fontsize)
+        ax[3].legend()
+        fig.savefig(savepathDistributions, bbox_inches='tight')
+    if savepathRatios is not None:
+        fig,ax = plt.subplots(1,4,figsize=(14,6),layout='constrained')
+        fig.suptitle("Counts-in-Cylinders Distribution: Ratio of Mock Catalogs to SV3",fontsize=titlesize)
+        fig.supxlabel("Counts in Cylinders",fontsize=fontsize)
+        for i, (tracers, xrange) in enumerate(panels):
+            drawRatio(ax[i], tracers, xrange, title=True)
+        ax[0].set_ylabel(ratioylabel,fontsize=fontsize)
+        ax[3].legend()
+        fig.savefig(savepathRatios, bbox_inches='tight')
 
     def round_to_2(x):
         return round(np.round(x,decimals=2), -int(floor(log10(x))-2))
@@ -423,16 +447,17 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     hist1 = catalog1.elgbivariate
     hist2 = catalog2.elgbivariate
     diff = np.log(hist1)-np.log(hist2)
-    fig, ax = plt.subplots(1,2,figsize=(12,4.8),gridspec_kw={'width_ratios': [1, 1.2]})
-    #y > 1 leaves a gap between the supertitle and the panel titles; bbox_inches='tight' keeps it on the page
-    plt.suptitle("Bivariate Counts in Cylinders Distribution in SV3 and Mock Catalogs",fontsize=titlesize,y=1.03)
+    fig, ax = plt.subplots(1,2,figsize=(12,7),gridspec_kw={'width_ratios': [1, 1.2]},layout='constrained')
+    fig.get_layout_engine().set(h_pad=0.15)   #gap between the supertitle and the panel titles
+    fig.suptitle("Bivariate Counts in Cylinders Distribution\nin SV3 and Mock Catalogs",fontsize=titlesize)
+    #both panels share these axes, so each label is drawn once
+    fig.supxlabel("Number of ELG Secondaries",fontsize=fontsize)
     #plt.tight_layout()
     pc = ax[0].pcolormesh(binsx,binsy,diff,vmax=np.log(8),vmin=-np.log(8),cmap=cmap)
     #cbar = plt.colorbar(pc,ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
     #cbar.ax.set_yticklabels(['1/8','1/4',"1/2","1",'2','4','8'])
     ax[0].set_title("ELG-Centered Counts",fontsize=fontsize)
-    ax[0].set_xlabel("Number of ELG Secondaries",fontsize=fontsize)
-    ax[0].set_ylabel("Number of LRG Secondaries",fontsize=fontsize)
+    ax[0].set_ylabel("Number of LRG\nSecondaries",fontsize=fontsize)
     ax[0].set_xlim(-0.5,maxcounts+0.5)
     ax[0].set_ylim(-0.5,maxcounts+0.5)
     ax[0].set_xticks(np.arange(0,6),labels=[str(i) for i in np.arange(0,6)])
@@ -460,11 +485,10 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     diff = np.log(hist1)-np.log(hist2)
     #fig, ax = plt.subplots(1)
     pc = ax[1].pcolormesh(binsx,binsy,diff,vmax=np.log(8),vmin=-np.log(8),cmap=cmap)
-    cbar = plt.colorbar(pc,ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
+    cbar = fig.colorbar(pc,ax=ax[1],ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
     cbar.ax.set_yticklabels(['1/8','1/4',"1/2","1",'2','4','8'])
+    cbar.set_label("Ratio of "+name1+"\nto "+name2, fontsize=fontsize)
     ax[1].set_title("LRG-Centered Counts",fontsize=fontsize)
-    ax[1].set_xlabel("Number of ELG Secondaries",fontsize=fontsize)
-    ax[1].set_ylabel("Number of LRG Secondaries",fontsize=fontsize)
     ax[1].set_xlim(-0.5,maxcounts+0.5)
     ax[1].set_ylim(-0.5,maxcounts+0.5)
     ax[1].set_xticks(np.arange(0,6),labels=[str(i) for i in np.arange(0,6)])
@@ -481,9 +505,6 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
                     color='black',path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight=600)
             '''if z < errtoprint:
                 ax[1].text(j+staroffset,i+staroffset,"*",color='black',size = 14,path_effects=[pe.withStroke(linewidth=2, foreground="white")],weight = 600)'''
-
-    if ratiolabel:
-        ax[1].text(7, 0, name1+" / "+name2+" Count Probability",rotation=90, rotation_mode='anchor',transform_rotates_text=True,fontsize=fontsize)
 
     ax[1].set_xlim(-0.5,5.5)
     ax[1].set_ylim(-0.5,5.5)
@@ -690,7 +711,7 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
         errors = np.array([[getattr(cat, l+suffix[errortype]) for l in labels] for cat in catalogs])
 
     if ax is None:
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(figsize=(8,6.5))
     hatches = ['///', '\\\\\\', 'xxx', '...']
     edgecolors = ['black', 'red', 'green', 'purple']
     for i, name in enumerate(names):
@@ -701,7 +722,7 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
             ax.bar(categories, means[i], yerr=err, hatch=hatches[(i-1) % len(hatches)], color='none',
                    edgecolor=edgecolors[(i-1) % len(edgecolors)], capsize=2, label=name)
     ax.set_ylabel(ylabel, fontsize=LABELSIZE)
-    ax.set_title(title, fontsize=TITLESIZE)
+    ax.set_title(wrapTitle(title), fontsize=TITLESIZE)
     ax.legend()
     if savepath is not None:
         ax.figure.savefig(savepath, bbox_inches='tight')
