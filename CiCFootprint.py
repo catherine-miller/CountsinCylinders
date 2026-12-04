@@ -29,7 +29,7 @@ from astropy.table import Table
 from astropy.coordinates import SkyCoord
 import astropy.units as u
 
-from CiCPlot import LABELSIZE, FIGFORMAT
+from CiCPlot import LABELSIZE, TICKSIZE, FIGFORMAT
 
 
 # ----------------------------------------------------------------- helpers
@@ -150,6 +150,7 @@ def make_plot(main_radec, sv3_radec, out, main_color="#d9d9d9", sv3_color="#8c5f
         ax.set_xticklabels([f"{a}\N{DEGREE SIGN}" for a in range(60, 301, 60)], color="0.35")
         ax.set_yticks(np.deg2rad(np.arange(-60, 61, 30)))
         ax.set_yticklabels([f"{d}\N{DEGREE SIGN}" for d in range(-60, 61, 30)], color="0.35")
+        ax.tick_params(labelsize=TICKSIZE)
 
         # Reference great circles
         if show_galactic:

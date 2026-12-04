@@ -60,7 +60,7 @@ import yaml
 from astropy.table import Table, vstack
 
 import CiCCatalogs
-from CiCPlot import FIGFORMAT
+from CiCPlot import FIGFORMAT, setTickSize
 
 STAGES = ["counts", "moments", "report"]
 TRACERS = ["elg", "lrg"]
@@ -601,6 +601,36 @@ def plotMomentRatioPanels(ratios, ylabel, savepath,
         ax.set_xlabel("")
     fig.supxlabel(r"(ELG order $m$, LRG order $n$)", fontsize=LABELSIZE)
     fig.suptitle(title, fontsize=TITLESIZE)
+    setTickSize(fig)
+    fig.savefig(savepath, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plotBivariateDistribution(catalog, label, savepath):
+    """ELG- and LRG-centered bivariate CiC distributions of one run (matrix-corrected
+    if the run is), as count probabilities on a log colour scale."""
+    from matplotlib.colors import LogNorm
+    from CiCPlot import LABELSIZE, TITLESIZE
+    fig, axes = plt.subplots(1, 2, figsize=(14, 7.5), gridspec_kw={"width_ratios": [1, 1.2]},
+                             layout="constrained")
+    norm = LogNorm(vmin=1e-5, vmax=1)
+    for ax, hist, title in zip(axes, [catalog.elgbivariate, catalog.lrgbivariate],
+                               ["ELG-Centered Counts", "LRG-Centered Counts"]):
+        hist = np.where(np.asarray(hist) > 0, hist, np.nan)   #empty cells stay white
+        #rows are LRG secondaries (y), columns ELG secondaries (x)
+        xedges = np.arange(hist.shape[1] + 1) - 0.5
+        yedges = np.arange(hist.shape[0] + 1) - 0.5
+        pc = ax.pcolormesh(xedges, yedges, hist, cmap="Purples", norm=norm)
+        ax.set_title(title, fontsize=LABELSIZE)
+        ax.set_xticks(np.arange(hist.shape[1]))
+        ax.set_yticks(np.arange(hist.shape[0]))
+    #both panels share these axes, so each label is drawn once
+    axes[0].set_ylabel("Counts in Cylinders,\nLRG Secondaries", fontsize=LABELSIZE)
+    fig.supxlabel("Counts in Cylinders, ELG Secondaries", fontsize=LABELSIZE)
+    cbar = fig.colorbar(pc, ax=axes[1])
+    cbar.set_label("Count Probability", fontsize=LABELSIZE)
+    fig.suptitle("Bivariate Counts-in-Cylinders Distribution in %s" % label, fontsize=TITLESIZE)
+    setTickSize(fig)
     fig.savefig(savepath, bbox_inches="tight")
     plt.close(fig)
 
@@ -624,6 +654,7 @@ def plotNumberDensities(entries, savepath, title):
     formatter.set_powerlimits((0, 0))
     ax.yaxis.set_major_formatter(formatter)
     ax.legend()
+    setTickSize(fig)
     fig.savefig(savepath, bbox_inches="tight")
     plt.close(fig)
 
@@ -639,6 +670,8 @@ def stageReport(run):
                         "Tracer Number Density in %s" % label)
     averageCountsOutputs([data.catalog], [label], run.path("report"),
                          "Average Counts in Cylinders in %s" % label)
+    print("== bivariate distribution")
+    plotBivariateDistribution(data.catalog, label, run.path("report", "BivariateDistribution." + FIGFORMAT))
     if run.cfg["maxorder"] != 3:
         print("Skipping moment-table figures and LaTeX: they assume maxorder = 3")
         return

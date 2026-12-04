@@ -106,7 +106,7 @@ file can be read directly by its path.
 | `counts/` | SV3: `galaxies_{elg,lrg}.csv`, `randoms/{elg,lrg}.csv`<br>Abacus: `mock{n}_{elg,lrg}.csv`, `randoms/mock{n}_{elg,lrg}.csv`<br>With `--reuse-counts` this is a symlink to the earlier run's `counts/` (too large to copy), so don't delete a run whose counts others use. |
 | `matrices/` | the run's own copies of the incompleteness matrices, made the first time a stage needs them; `SOURCE.yaml` records where they came from. Rebuilding the matrices in `datafiles/` later does not change this run. |
 | `moments/` | `{elg,lrg}_{momsimple,momfactorial,ntilde,nz,vcyl,npcf}.ecsv`, `randoms_{elg,lrg}_{momsimple,ntilde}.ecsv`, `nz.ecsv`, `settings.yaml` |
-| `report/` | `NumberDensity.pdf`, `AverageCounts.pdf`, `average_counts.ecsv`, `simple{ELG,LRG}.pdf`, `tex/*.tex` (one file per table + `all_moment_tables.tex`) |
+| `report/` | `NumberDensity.pdf`, `AverageCounts.pdf`, `average_counts.ecsv`, `BivariateDistribution.pdf`, `simple{ELG,LRG}.pdf`, `tex/*.tex` (one file per table + `all_moment_tables.tex`) |
 
 ### Comparison folder
 

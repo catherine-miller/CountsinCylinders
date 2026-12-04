@@ -14,7 +14,7 @@ import matplotlib
 import matplotlib.patheffects as pe
 from math import log10, floor, comb
 import scipy.stats
-from CiCPlot import LABELSIZE, TITLESIZE, FIGFORMAT
+from CiCPlot import LABELSIZE, TITLESIZE, TICKSIZE, FIGFORMAT, setTickSize
 
 
 matplotlib.rcParams['mathtext.fontset'] = 'stix'
@@ -487,7 +487,7 @@ def showMomentTable(table,title="",lrg = False,scientific = True,filename = "mom
     def textpos(order):
         return 0.1 + 0.2*np.array(order)
     #(this used to set plt.rcParams['font.size'] = 16, which changed every later figure too)
-    ax.tick_params(labelsize=LABELSIZE)
+    ax.tick_params(labelsize=TICKSIZE)
     plt.plot([-0.5,-0.5],[0.5,3.5],color='black')
     plt.plot([0.5,0.5],[-0.5,3.5],color='black')
     plt.plot([1.5,1.5],[-0.5,2.5],color='black')
@@ -570,6 +570,7 @@ def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Momen
     ax.set_title(title,fontsize=TITLESIZE)
     ax.margins(y=0.15)
     if savepath is not None:
+        setTickSize(fig)
         fig.savefig(savepath,bbox_inches='tight')
     return fig
 

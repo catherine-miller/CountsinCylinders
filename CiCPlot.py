@@ -5,8 +5,18 @@ from math import floor, log10
 import warnings
 
 #one set of text sizes for every figure made by CiCPlot, CiCMoments and cicpipeline
-LABELSIZE = 30     #axis labels, and the titles of panels inside a multi-panel figure
-TITLESIZE = 36     #figure titles (suptitle, or the title of a single-panel figure)
+LABELSIZE = 26     #axis labels, and the titles of panels inside a multi-panel figure
+TITLESIZE = 32     #figure titles (suptitle, or the title of a single-panel figure)
+TICKSIZE = 20      #tick labels (the numbers on the axes and colour bars)
+
+
+def setTickSize(fig):
+    """Make the tick labels of every axes in fig (colour bars included) TICKSIZE,
+    and the axis offset text (e.g. "x10^-4") too. Call just before saving."""
+    for ax in fig.axes:
+        ax.tick_params(labelsize=TICKSIZE)
+        ax.xaxis.get_offset_text().set_fontsize(TICKSIZE)
+        ax.yaxis.get_offset_text().set_fontsize(TICKSIZE)
 
 
 def wrapTitle(text, width=28):
@@ -415,6 +425,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     ax[0,3].legend()
     ax[1,3].legend()
     if savepath1D is not None:
+        setTickSize(fig)
         fig.savefig(savepath1D, bbox_inches='tight')
 
     #the same two rows as separate figures
@@ -426,6 +437,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
             drawDistribution(ax[i], tracers, xrange, xaxis=True)
         ax[0].set_ylabel("Probability",fontsize=fontsize)
         ax[3].legend()
+        setTickSize(fig)
         fig.savefig(savepathDistributions, bbox_inches='tight')
     if savepathRatios is not None:
         fig,ax = plt.subplots(1,4,figsize=(14,6),layout='constrained')
@@ -435,6 +447,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
             drawRatio(ax[i], tracers, xrange, title=True)
         ax[0].set_ylabel(ratioylabel,fontsize=fontsize)
         ax[3].legend()
+        setTickSize(fig)
         fig.savefig(savepathRatios, bbox_inches='tight')
 
     def round_to_2(x):
@@ -509,6 +522,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     ax[1].set_xlim(-0.5,5.5)
     ax[1].set_ylim(-0.5,5.5)
     if savepathBivariate is not None:
+        setTickSize(fig)
         fig.savefig(savepathBivariate, bbox_inches='tight')
     #the (matrix-corrected) catalog objects, so callers can reuse them without rebuilding
     return catalog1, catalog2
@@ -658,6 +672,7 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True, savepath=None):
         if savepath is None:
             savepath = "forpaper/ratio"+name+"."+FIGFORMAT
         if savepath is not False:
+            setTickSize(plt.gcf())
             plt.savefig(savepath,bbox_inches='tight')
     ratios = np.array([elgelgrat, lrglrgrat, elglrgrat, lrgelgrat])
     ratioerrs = np.array([elgelgerr, lrglrgerr, elglrgerr, lrgelgerr])
@@ -711,7 +726,7 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
         errors = np.array([[getattr(cat, l+suffix[errortype]) for l in labels] for cat in catalogs])
 
     if ax is None:
-        fig, ax = plt.subplots(figsize=(8,6.5))
+        fig, ax = plt.subplots(figsize=(10,6.5))   #wide enough for the category labels at TICKSIZE
     hatches = ['///', '\\\\\\', 'xxx', '...']
     edgecolors = ['black', 'red', 'green', 'purple']
     for i, name in enumerate(names):
@@ -725,5 +740,6 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
     ax.set_title(wrapTitle(title), fontsize=TITLESIZE)
     ax.legend()
     if savepath is not None:
+        setTickSize(ax.figure)
         ax.figure.savefig(savepath, bbox_inches='tight')
     return ax, means, errors
