@@ -424,8 +424,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     ax[1,0].set_ylabel(ratioylabel,fontsize = fontsize)
     ax[0,3].legend()
     ax[1,3].legend()
+    setTickSize(fig)
     if savepath1D is not None:
-        setTickSize(fig)
         fig.savefig(savepath1D, bbox_inches='tight')
 
     #the same two rows as separate figures
@@ -460,7 +460,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     hist1 = catalog1.elgbivariate
     hist2 = catalog2.elgbivariate
     diff = np.log(hist1)-np.log(hist2)
-    fig, ax = plt.subplots(1,2,figsize=(12,7),gridspec_kw={'width_ratios': [1, 1.2]},layout='constrained')
+    #equal panels; the colour bar is attached to both (below), so it doesn't shrink only the right one
+    fig, ax = plt.subplots(1,2,figsize=(12,7),layout='constrained')
     fig.get_layout_engine().set(h_pad=0.15)   #gap between the supertitle and the panel titles
     fig.suptitle("Bivariate Counts in Cylinders Distribution\nin SV3 and Mock Catalogs",fontsize=titlesize)
     #both panels share these axes, so each label is drawn once
@@ -498,7 +499,7 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
     diff = np.log(hist1)-np.log(hist2)
     #fig, ax = plt.subplots(1)
     pc = ax[1].pcolormesh(binsx,binsy,diff,vmax=np.log(8),vmin=-np.log(8),cmap=cmap)
-    cbar = fig.colorbar(pc,ax=ax[1],ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
+    cbar = fig.colorbar(pc,ax=list(ax),ticks = np.log([1/8,1/4,1/2,1,2,4,8]))
     cbar.ax.set_yticklabels(['1/8','1/4',"1/2","1",'2','4','8'])
     cbar.set_label("Ratio of "+name1+"\nto "+name2, fontsize=fontsize)
     ax[1].set_title("LRG-Centered Counts",fontsize=fontsize)
@@ -521,8 +522,8 @@ def compare2CatalogsCiC(cat1, cat2, name1, name2, binmax, figdir=None, figtag=""
 
     ax[1].set_xlim(-0.5,5.5)
     ax[1].set_ylim(-0.5,5.5)
+    setTickSize(fig)
     if savepathBivariate is not None:
-        setTickSize(fig)
         fig.savefig(savepathBivariate, bbox_inches='tight')
     #the (matrix-corrected) catalog objects, so callers can reuse them without rebuilding
     return catalog1, catalog2
@@ -671,8 +672,8 @@ def plotCiCRatio(cat1, cat2, name="", title='', plot=True, savepath=None):
         plt.ylim(0,1.1)
         if savepath is None:
             savepath = "forpaper/ratio"+name+"."+FIGFORMAT
+        setTickSize(plt.gcf())
         if savepath is not False:
-            setTickSize(plt.gcf())
             plt.savefig(savepath,bbox_inches='tight')
     ratios = np.array([elgelgrat, lrglrgrat, elglrgrat, lrgelgrat])
     ratioerrs = np.array([elgelgerr, lrglrgerr, elglrgerr, lrgelgerr])
@@ -739,7 +740,7 @@ def plotAverageCountsBar(catalogs, names, errortype="total", categories=None,
     ax.set_ylabel(ylabel, fontsize=LABELSIZE)
     ax.set_title(wrapTitle(title), fontsize=TITLESIZE)
     ax.legend()
+    setTickSize(ax.figure)
     if savepath is not None:
-        setTickSize(ax.figure)
         ax.figure.savefig(savepath, bbox_inches='tight')
     return ax, means, errors

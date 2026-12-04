@@ -569,8 +569,8 @@ def plotMomentRatio(ratio,title,savepath=None,asterisks=(),label="Ratio of Momen
     ax.set_ylabel(label,fontsize=LABELSIZE)
     ax.set_title(title,fontsize=TITLESIZE)
     ax.margins(y=0.15)
+    ax.tick_params(labelsize=TICKSIZE)
     if savepath is not None:
-        setTickSize(fig)
         fig.savefig(savepath,bbox_inches='tight')
     return fig
 

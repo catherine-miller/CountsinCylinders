@@ -611,8 +611,8 @@ def plotBivariateDistribution(catalog, label, savepath):
     if the run is), as count probabilities on a log colour scale."""
     from matplotlib.colors import LogNorm
     from CiCPlot import LABELSIZE, TITLESIZE
-    fig, axes = plt.subplots(1, 2, figsize=(14, 7.5), gridspec_kw={"width_ratios": [1, 1.2]},
-                             layout="constrained")
+    #equal panels; the colour bar is attached to both, so it doesn't shrink only the right one
+    fig, axes = plt.subplots(1, 2, figsize=(14, 7.5), layout="constrained")
     norm = LogNorm(vmin=1e-5, vmax=1)
     for ax, hist, title in zip(axes, [catalog.elgbivariate, catalog.lrgbivariate],
                                ["ELG-Centered Counts", "LRG-Centered Counts"]):
@@ -627,7 +627,7 @@ def plotBivariateDistribution(catalog, label, savepath):
     #both panels share these axes, so each label is drawn once
     axes[0].set_ylabel("Counts in Cylinders,\nLRG Secondaries", fontsize=LABELSIZE)
     fig.supxlabel("Counts in Cylinders, ELG Secondaries", fontsize=LABELSIZE)
-    cbar = fig.colorbar(pc, ax=axes[1])
+    cbar = fig.colorbar(pc, ax=list(axes))
     cbar.set_label("Count Probability", fontsize=LABELSIZE)
     fig.suptitle("Bivariate Counts-in-Cylinders Distribution in %s" % label, fontsize=TITLESIZE)
     setTickSize(fig)
